@@ -3,8 +3,18 @@ import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import type { DateClickArg } from "@fullcalendar/interaction";
-import type { DatesSetArg, EventClickArg } from "@fullcalendar/core";
-import { Flame } from "lucide-react";
+import type { DatesSetArg, EventClickArg, EventContentArg } from "@fullcalendar/core";
+import {
+  Activity,
+  Bike,
+  Dumbbell,
+  Flame,
+  Flower2,
+  Footprints,
+  Mountain,
+  Waves,
+  type LucideIcon,
+} from "lucide-react";
 import {
   useCreateWorkout,
   useDeleteWorkout,
@@ -24,6 +34,20 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+
+const TYPE_ICONS: Record<string, LucideIcon> = {
+  run: Footprints,
+  lift: Dumbbell,
+  bike: Bike,
+  swim: Waves,
+  yoga: Flower2,
+  climb: Mountain,
+  other: Activity,
+};
+
+function typeIcon(type: string): LucideIcon {
+  return TYPE_ICONS[type] ?? Activity;
+}
 
 function isoDate(d: Date): string {
   const y = d.getFullYear();
@@ -94,6 +118,7 @@ export function FitnessCalendarWidget() {
         title: `${w.type} · ${w.durationMinutes}m`,
         start: w.date,
         allDay: true,
+        extendedProps: { type: w.type, durationMinutes: w.durationMinutes },
       })),
     [workouts],
   );
@@ -107,6 +132,22 @@ export function FitnessCalendarWidget() {
 
   const onDateClick = (arg: DateClickArg) => {
     setDialog({ open: true, workout: null, date: arg.dateStr });
+  };
+
+  // Icon + duration on the chip; the full "type · duration" stays in the
+  // event title for tooltips and screen readers.
+  const renderEvent = (arg: EventContentArg) => {
+    const { type, durationMinutes } = arg.event.extendedProps as {
+      type: string;
+      durationMinutes: number;
+    };
+    const Icon = typeIcon(type);
+    return (
+      <span className="inline-flex items-center gap-1 px-1" title={arg.event.title}>
+        <Icon className="size-3.5 shrink-0" />
+        <span>{durationMinutes}m</span>
+      </span>
+    );
   };
 
   const onEventClick = (arg: EventClickArg) => {
@@ -131,6 +172,7 @@ export function FitnessCalendarWidget() {
           height="100%"
           headerToolbar={{ left: "prev,next today", center: "title", right: "" }}
           events={events}
+          eventContent={renderEvent}
           datesSet={onDatesSet}
           dateClick={onDateClick}
           eventClick={onEventClick}
@@ -197,19 +239,26 @@ function WorkoutDialog({ dialog, onClose }: { dialog: DialogState; onClose: () =
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="workout-type">Type</Label>
-            <select
-              id="workout-type"
-              className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-              value={type}
-              onChange={(e) => setType(e.target.value)}
-            >
-              {WORKOUT_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
+            <Label>Type</Label>
+            <div className="flex flex-wrap gap-1.5">
+              {WORKOUT_TYPES.map((t) => {
+                const Icon = typeIcon(t);
+                return (
+                  <Button
+                    key={t}
+                    type="button"
+                    variant={type === t ? "default" : "outline"}
+                    size="icon"
+                    title={t}
+                    aria-label={t}
+                    aria-pressed={type === t}
+                    onClick={() => setType(t)}
+                  >
+                    <Icon className="size-4" />
+                  </Button>
+                );
+              })}
+            </div>
           </div>
           <div className="grid gap-2">
             <Label htmlFor="workout-duration">Duration (minutes)</Label>
