@@ -8,6 +8,7 @@ public record WorkoutDto(
         LocalDate date,
         String type,
         int durationMinutes,
+        Double amount,
         String notes,
         Instant createdAt) {
 
@@ -17,6 +18,7 @@ public record WorkoutDto(
                 workout.getDate(),
                 workout.getType(),
                 workout.getDurationMinutes(),
+                workout.getAmount(),
                 workout.getNotes(),
                 workout.getCreatedAt());
     }

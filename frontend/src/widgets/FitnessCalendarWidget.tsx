@@ -4,17 +4,8 @@ import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import type { DateClickArg } from "@fullcalendar/interaction";
 import type { DatesSetArg, EventClickArg, EventContentArg } from "@fullcalendar/core";
-import {
-  Activity,
-  Bike,
-  Dumbbell,
-  Flame,
-  Flower2,
-  Footprints,
-  Mountain,
-  Waves,
-  type LucideIcon,
-} from "lucide-react";
+import { Flame } from "lucide-react";
+import { typeIcon } from "./fitnessTypeIcons";
 import {
   useCreateWorkout,
   useDeleteWorkout,
@@ -22,7 +13,7 @@ import {
   useWorkouts,
 } from "@/api/fitness";
 import type { Workout, WorkoutRequest } from "@/api/types/fitness";
-import { WORKOUT_TYPES } from "@/api/types/fitness";
+import { WORKOUT_AMOUNT_UNITS, WORKOUT_TYPES, type WorkoutType } from "@/api/types/fitness";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -35,20 +26,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-
-const TYPE_ICONS: Record<string, LucideIcon> = {
-  run: Footprints,
-  lift: Dumbbell,
-  bike: Bike,
-  swim: Waves,
-  yoga: Flower2,
-  climb: Mountain,
-  other: Activity,
-};
-
-function typeIcon(type: string): LucideIcon {
-  return TYPE_ICONS[type] ?? Activity;
-}
 
 function isoDate(d: Date): string {
   const y = d.getFullYear();
@@ -114,13 +91,18 @@ export function FitnessCalendarWidget() {
 
   const events = useMemo(
     () =>
-      (workouts ?? []).map((w) => ({
-        id: String(w.id),
-        title: `${w.type} · ${w.durationMinutes}m`,
-        start: w.date,
-        allDay: true,
-        extendedProps: { type: w.type, durationMinutes: w.durationMinutes },
-      })),
+      (workouts ?? []).map((w) => {
+        const unit = WORKOUT_AMOUNT_UNITS[w.type as WorkoutType];
+        const amountPart =
+          w.amount != null ? ` · ${w.amount.toLocaleString()}${unit ? ` ${unit}` : ""}` : "";
+        return {
+          id: String(w.id),
+          title: `${w.type} · ${w.durationMinutes}m${amountPart}`,
+          start: w.date,
+          allDay: true,
+          extendedProps: { type: w.type, durationMinutes: w.durationMinutes },
+        };
+      }),
     [workouts],
   );
 
@@ -200,6 +182,7 @@ function WorkoutDialog({ dialog, onClose }: { dialog: DialogState; onClose: () =
   const [date, setDate] = useState("");
   const [type, setType] = useState<string>(WORKOUT_TYPES[0]);
   const [duration, setDuration] = useState("30");
+  const [amount, setAmount] = useState("");
   const [notes, setNotes] = useState("");
   const [lastKey, setLastKey] = useState("");
 
@@ -210,14 +193,18 @@ function WorkoutDialog({ dialog, onClose }: { dialog: DialogState; onClose: () =
     setDate(editing?.date ?? dialog.date);
     setType(editing?.type ?? WORKOUT_TYPES[0]);
     setDuration(String(editing?.durationMinutes ?? 30));
+    setAmount(editing?.amount != null ? String(editing.amount) : "");
     setNotes(editing?.notes ?? "");
   }
+
+  const amountUnit = WORKOUT_AMOUNT_UNITS[type as WorkoutType];
 
   const save = () => {
     const request: WorkoutRequest = {
       date,
       type,
       durationMinutes: Number(duration) || 0,
+      amount: amount !== "" && Number(amount) > 0 ? Number(amount) : null,
       notes: notes || null,
     };
     const action = editing
@@ -281,6 +268,21 @@ function WorkoutDialog({ dialog, onClose }: { dialog: DialogState; onClose: () =
               min={1}
               value={duration}
               onChange={(e) => setDuration(e.target.value)}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="workout-amount">
+              {amountUnit ? `Amount (${amountUnit})` : "Amount"}
+              <span className="font-normal text-muted-foreground"> — optional</span>
+            </Label>
+            <Input
+              id="workout-amount"
+              type="number"
+              min={0}
+              step="any"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder={amountUnit === "steps" ? "e.g. 8000" : amountUnit ? "e.g. 5" : ""}
             />
           </div>
           <div className="grid gap-2">

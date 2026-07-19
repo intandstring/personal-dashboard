@@ -31,7 +31,7 @@ class WorkoutControllerTest {
     private WorkoutService workoutService;
 
     private final WorkoutDto sample = new WorkoutDto(
-            1L, LocalDate.of(2026, 7, 18), "run", 42, "easy pace", Instant.now());
+            1L, LocalDate.of(2026, 7, 18), "run", 42, 5.0, "easy pace", Instant.now());
 
     @Test
     void listReturnsWorkoutsInRange() throws Exception {
@@ -53,6 +53,26 @@ class WorkoutControllerTest {
                         .content("{\"date\":\"2026-07-18\",\"type\":\"run\",\"durationMinutes\":42}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1));
+    }
+
+    @Test
+    void createAcceptsAmountAndReturnsIt() throws Exception {
+        when(workoutService.create(any())).thenReturn(sample);
+
+        mockMvc.perform(post("/api/fitness/workouts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-07-18\",\"type\":\"run\",\"durationMinutes\":42,\"amount\":5.0}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.amount").value(5.0));
+    }
+
+    @Test
+    void createRejectsNegativeAmount() throws Exception {
+        mockMvc.perform(post("/api/fitness/workouts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-07-18\",\"type\":\"walk\",\"durationMinutes\":30,\"amount\":-100}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.amount").exists());
     }
 
     @Test

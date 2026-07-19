@@ -26,6 +26,9 @@ public class Workout {
     @Column(name = "duration_minutes", nullable = false)
     private int durationMinutes;
 
+    @Column
+    private Double amount;
+
     @Column(columnDefinition = "text")
     private String notes;
 
@@ -35,18 +38,20 @@ public class Workout {
     protected Workout() {
     }
 
-    public Workout(LocalDate date, String type, int durationMinutes, String notes) {
+    public Workout(LocalDate date, String type, int durationMinutes, Double amount, String notes) {
         this.date = date;
         this.type = type;
         this.durationMinutes = durationMinutes;
+        this.amount = amount;
         this.notes = notes;
         this.createdAt = Instant.now();
     }
 
-    public void update(LocalDate date, String type, int durationMinutes, String notes) {
+    public void update(LocalDate date, String type, int durationMinutes, Double amount, String notes) {
         this.date = date;
         this.type = type;
         this.durationMinutes = durationMinutes;
+        this.amount = amount;
         this.notes = notes;
     }
 
@@ -64,6 +69,10 @@ public class Workout {
 
     public int getDurationMinutes() {
         return durationMinutes;
+    }
+
+    public Double getAmount() {
+        return amount;
     }
 
     public String getNotes() {

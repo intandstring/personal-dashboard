@@ -1,7 +1,16 @@
 import type { ComponentType } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Dumbbell, Gamepad2, LineChart, Library, Sparkles, Target } from "lucide-react";
+import {
+  Dumbbell,
+  Gamepad2,
+  LineChart,
+  Library,
+  Sparkles,
+  Target,
+  TrendingUp,
+} from "lucide-react";
 import { FitnessCalendarWidget } from "./FitnessCalendarWidget";
+import { FitnessTrendWidget } from "./FitnessTrendWidget";
 import { GameLibraryWidget } from "./GameLibraryWidget";
 import { GoalDetailWidget } from "./GoalDetailWidget";
 import { GoalsWidget } from "./GoalsWidget";
@@ -32,6 +41,12 @@ export const widgetRegistry: Record<string, WidgetDefinition> = {
     title: "Fitness Calendar",
     defaultSize: { w: 6, h: 5 },
     icon: Dumbbell,
+  },
+  "fitness-trend": {
+    component: FitnessTrendWidget,
+    title: "Exercise Trend",
+    defaultSize: { w: 5, h: 4 },
+    icon: TrendingUp,
   },
   "now-playing": {
     component: NowPlayingWidget,

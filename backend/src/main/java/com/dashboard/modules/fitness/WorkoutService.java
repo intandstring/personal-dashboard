@@ -25,7 +25,8 @@ public class WorkoutService {
     @Transactional
     public WorkoutDto create(WorkoutRequest request) {
         Workout workout = new Workout(
-                request.date(), request.type(), request.durationMinutes(), request.notes());
+                request.date(), request.type(), request.durationMinutes(),
+                request.amount(), request.notes());
         return WorkoutDto.from(repository.save(workout));
     }
 
@@ -33,7 +34,8 @@ public class WorkoutService {
     public WorkoutDto update(Long id, WorkoutRequest request) {
         Workout workout = repository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Workout %d not found".formatted(id)));
-        workout.update(request.date(), request.type(), request.durationMinutes(), request.notes());
+        workout.update(request.date(), request.type(), request.durationMinutes(),
+                request.amount(), request.notes());
         return WorkoutDto.from(workout);
     }
 
