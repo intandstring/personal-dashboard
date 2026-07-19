@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import GridLayout, { useContainerWidth } from "react-grid-layout";
+import { useCallback, useEffect, useRef, useState } from "react";
+import GridLayout from "react-grid-layout";
 import type { Layout } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import { useLayout, useSaveLayout } from "@/api/layout";
@@ -7,6 +7,7 @@ import type { WidgetLayout } from "@/api/types/layout";
 import { AddWidgetPicker } from "@/components/AddWidgetPicker";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { WidgetChrome } from "@/components/WidgetChrome";
+import { useElementWidth } from "@/hooks/useElementWidth";
 import { getWidgetDefinition } from "@/widgets/widgetRegistry";
 
 const SAVE_DEBOUNCE_MS = 800;
@@ -21,7 +22,7 @@ function toGridLayout(rows: WidgetLayout[]): Layout {
 export function DashboardPage() {
   const { data, isLoading, isError } = useLayout();
   const saveLayout = useSaveLayout();
-  const { width, containerRef, mounted } = useContainerWidth();
+  const { ref: containerRef, width } = useElementWidth<HTMLDivElement>();
 
   // Local copy of all layout rows (including disabled ones); authoritative
   // after first load so grid interactions don't fight refetches.
@@ -126,14 +127,13 @@ export function DashboardPage() {
         </div>
       </header>
       <main className="p-4">
-        {/* react-grid-layout ships React 19-style ref types; cast for React 18 */}
-        <div ref={containerRef as React.RefObject<HTMLDivElement>}>
+        <div ref={containerRef}>
         {visibleRows.length === 0 ? (
           <p className="p-8 text-center text-muted-foreground">
             No widgets yet — use “Add widget” to get started.
           </p>
         ) : (
-          mounted && (
+          width > 0 && (
             <GridLayout
               width={width}
               layout={toGridLayout(rows ?? [])}
