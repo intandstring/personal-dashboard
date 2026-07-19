@@ -86,24 +86,33 @@ export function GameLibraryWidget() {
           Add
         </Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
+      {/* Container (not viewport) queries: the widget is resizable, so the
+          breakpoint that matters is this box's width, not the screen's. */}
+      <div className="@container min-h-0 flex-1 overflow-auto">
         <table className="w-full text-sm">
           <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground">
             <tr>
               <th className="py-1.5 pr-2 font-medium">Title</th>
-              <th className="py-1.5 pr-2 font-medium">Platform</th>
+              <th className="hidden py-1.5 pr-2 font-medium @md:table-cell">Platform</th>
               <th className="py-1.5 pr-2 font-medium">Status</th>
-              <th className="py-1.5 pr-2 font-medium">Date</th>
-              <th className="py-1.5 pr-2 font-medium">Hours</th>
-              <th className="py-1.5 pr-2 font-medium">Rating</th>
+              <th className="hidden py-1.5 pr-2 font-medium @md:table-cell">Date</th>
+              <th className="hidden py-1.5 pr-2 font-medium @md:table-cell">Hours</th>
+              <th className="hidden py-1.5 pr-2 font-medium @md:table-cell">Rating</th>
               <th className="py-1.5 font-medium"></th>
             </tr>
           </thead>
           <tbody>
             {(games ?? []).map((game) => (
               <tr key={game.id} className="border-t">
-                <td className="max-w-40 truncate py-1.5 pr-2 font-medium">{game.title}</td>
-                <td className="py-1.5 pr-2 text-muted-foreground">
+                {/* max-w-0 + w-full makes this cell absorb the leftover width,
+                    which is what gives truncate something definite to work with. */}
+                <td className="w-full max-w-0 py-1.5 pr-2">
+                  <div className="truncate font-medium">{game.title}</div>
+                  <div className="truncate text-xs text-muted-foreground @md:hidden">
+                    <CompactMeta game={game} platforms={platforms} statuses={statuses} />
+                  </div>
+                </td>
+                <td className="hidden py-1.5 pr-2 text-muted-foreground @md:table-cell">
                   {game.platform ? (
                     <PlatformLabel
                       platform={(platforms ?? []).find((p) => p.code === game.platform)}
@@ -116,11 +125,11 @@ export function GameLibraryWidget() {
                 <td className="py-1.5 pr-2">
                   <Badge className={statusBadge(game.status)}>{statusLabel(game.status)}</Badge>
                 </td>
-                <td className="py-1.5 pr-2 whitespace-nowrap text-muted-foreground">
+                <td className="hidden py-1.5 pr-2 whitespace-nowrap text-muted-foreground @md:table-cell">
                   <GameDate game={game} statuses={statuses} />
                 </td>
-                <td className="py-1.5 pr-2">{game.hoursPlayed}</td>
-                <td className="py-1.5 pr-2">{game.rating ?? "—"}</td>
+                <td className="hidden py-1.5 pr-2 @md:table-cell">{game.hoursPlayed}</td>
+                <td className="hidden py-1.5 pr-2 @md:table-cell">{game.rating ?? "—"}</td>
                 <td className="py-1.5 text-right">
                   <Button
                     variant="ghost"
@@ -151,22 +160,47 @@ export function GameLibraryWidget() {
 /**
  * The most recent milestone: how the game ended if it has, otherwise when it
  * started. The end date is labelled by its status ("Finished 19 Jul 2026",
- * "Dropped 1 Jul 2026") since the same column means different things per row.
+ * "Dropped 1 Jul 2026") since the same field means different things per row.
  */
-function GameDate({ game, statuses }: { game: Game; statuses?: GameStatusValue[] }) {
+function gameDate(game: Game, statuses?: GameStatusValue[]) {
   const endDateLabel = (statuses ?? []).find((s) => s.code === game.status)?.endDateLabel;
-
   if (game.endedAt && endDateLabel) {
-    return (
-      <span className="text-foreground">
-        {endDateLabel} {formatDate(game.endedAt)}
-      </span>
-    );
+    return { text: `${endDateLabel} ${formatDate(game.endedAt)}`, isEnd: true };
   }
   if (game.startedAt) {
-    return <span>Started {formatDate(game.startedAt)}</span>;
+    return { text: `Started ${formatDate(game.startedAt)}`, isEnd: false };
   }
-  return <>—</>;
+  return null;
+}
+
+function GameDate({ game, statuses }: { game: Game; statuses?: GameStatusValue[] }) {
+  const date = gameDate(game, statuses);
+  if (!date) return <>—</>;
+  return <span className={date.isEnd ? "text-foreground" : undefined}>{date.text}</span>;
+}
+
+/**
+ * Everything the narrow layout drops from its own columns, folded into one
+ * line under the title — so shrinking the widget costs space, not information.
+ */
+function CompactMeta({
+  game,
+  platforms,
+  statuses,
+}: {
+  game: Game;
+  platforms?: LookupValue[];
+  statuses?: GameStatusValue[];
+}) {
+  const parts: string[] = [];
+  if (game.platform) {
+    parts.push((platforms ?? []).find((p) => p.code === game.platform)?.label ?? game.platform);
+  }
+  const date = gameDate(game, statuses);
+  if (date) parts.push(date.text);
+  if (game.hoursPlayed) parts.push(`${game.hoursPlayed}h`);
+  if (game.rating != null) parts.push(`★ ${game.rating}`);
+  return <>{parts.join(" · ") || "—"}</>;
 }
 
 function PlatformLabel({ platform, code }: { platform?: LookupValue; code: string }) {

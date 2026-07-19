@@ -90,4 +90,6 @@ Principles: feature modules are isolated (`core` is the only shared package); al
 
 **Goals can hold a checklist.** Expand a goal to add steps (`goal_subtask`). Once a goal has at least one step its progress is *derived* — the share of steps ticked off, scaled to the goal's own target, so a 24-book goal with 2 of 3 steps done reads 16/24. Direct progress logging is refused with a 400 while steps exist (and the widget hides the button), which is what keeps the bar and the boxes from ever disagreeing. Delete every step and the goal goes back to manual tracking with its last value intact.
 
+**Widgets respond to their own width.** Because every widget is resized independently on the grid, layout uses CSS container queries (`@container` + `@md:`) rather than screen breakpoints. The Game Library table shows all seven columns when it has room and, below 28rem, keeps Title and Status while folding platform, date, hours and rating into a line under the title — so a narrow widget loses space, not information.
+
 **Adding a widget:** see [ADDING_A_WIDGET.md](ADDING_A_WIDGET.md) — one backend package, one migration, one component, one registry entry.
