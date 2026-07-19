@@ -36,7 +36,7 @@ public class GameController {
     }
 
     @GetMapping("/statuses")
-    public List<LookupDto> statuses() {
+    public List<GameStatusDto> statuses() {
         return gameService.listStatuses();
     }
 

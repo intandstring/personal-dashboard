@@ -86,6 +86,8 @@ Principles: feature modules are isolated (`core` is the only shared package); al
 
 **Dropdown values live in the database.** Workout types, game platforms, and the game/goal statuses are lookup tables (`workout_type`, `game_platform`, `game_status`, `goal_status`) holding the code, display label, sort order, default flag, and icon name. Domain tables reference them by foreign key, the API rejects unknown codes with a 400, and the UI builds every dropdown from `/api/…` rather than a hardcoded list — so adding an option is an `INSERT` in a new migration, with no Java or TypeScript to touch.
 
+**A game's end date follows its status.** `game_status.end_date_label` names the end date a status carries — "Finished" for FINISHED, "Dropped" for DROPPED — and is NULL for statuses that have none. The Add/Edit dialog shows the date field only when the selected status names one and labels it accordingly, and the API rejects an end date on any other status with a 400. Giving a new status an end date is an `UPDATE` on that column, not a code change.
+
 **Goals can hold a checklist.** Expand a goal to add steps (`goal_subtask`). Once a goal has at least one step its progress is *derived* — the share of steps ticked off, scaled to the goal's own target, so a 24-book goal with 2 of 3 steps done reads 16/24. Direct progress logging is refused with a 400 while steps exist (and the widget hides the button), which is what keeps the bar and the boxes from ever disagreeing. Delete every step and the goal goes back to manual tracking with its last value intact.
 
 **Adding a widget:** see [ADDING_A_WIDGET.md](ADDING_A_WIDGET.md) — one backend package, one migration, one component, one registry entry.

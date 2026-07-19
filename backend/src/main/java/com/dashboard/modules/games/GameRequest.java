@@ -15,6 +15,6 @@ public record GameRequest(
         @Min(1) @Max(10) Integer rating,
         @PositiveOrZero double hoursPlayed,
         LocalDate startedAt,
-        LocalDate finishedAt,
+        LocalDate endedAt,
         String notes) {
 }

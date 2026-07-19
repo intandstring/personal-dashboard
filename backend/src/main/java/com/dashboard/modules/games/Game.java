@@ -34,8 +34,9 @@ public class Game {
     @Column(name = "started_at")
     private LocalDate startedAt;
 
-    @Column(name = "finished_at")
-    private LocalDate finishedAt;
+    // Finish date or drop date depending on status; see game_status.end_date_label.
+    @Column(name = "ended_at")
+    private LocalDate endedAt;
 
     @Column(columnDefinition = "text")
     private String notes;
@@ -44,26 +45,26 @@ public class Game {
     }
 
     public Game(String title, String platform, String status, Integer rating,
-                double hoursPlayed, LocalDate startedAt, LocalDate finishedAt, String notes) {
+                double hoursPlayed, LocalDate startedAt, LocalDate endedAt, String notes) {
         this.title = title;
         this.platform = platform;
         this.status = status;
         this.rating = rating;
         this.hoursPlayed = hoursPlayed;
         this.startedAt = startedAt;
-        this.finishedAt = finishedAt;
+        this.endedAt = endedAt;
         this.notes = notes;
     }
 
     public void update(String title, String platform, String status, Integer rating,
-                       double hoursPlayed, LocalDate startedAt, LocalDate finishedAt, String notes) {
+                       double hoursPlayed, LocalDate startedAt, LocalDate endedAt, String notes) {
         this.title = title;
         this.platform = platform;
         this.status = status;
         this.rating = rating;
         this.hoursPlayed = hoursPlayed;
         this.startedAt = startedAt;
-        this.finishedAt = finishedAt;
+        this.endedAt = endedAt;
         this.notes = notes;
     }
 
@@ -95,8 +96,8 @@ public class Game {
         return startedAt;
     }
 
-    public LocalDate getFinishedAt() {
-        return finishedAt;
+    public LocalDate getEndedAt() {
+        return endedAt;
     }
 
     public String getNotes() {

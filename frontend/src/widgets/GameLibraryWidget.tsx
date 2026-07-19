@@ -161,9 +161,13 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
   const [rating, setRating] = useState("");
   const [hours, setHours] = useState("0");
   const [startedAt, setStartedAt] = useState("");
-  const [finishedAt, setFinishedAt] = useState("");
+  const [endedAt, setEndedAt] = useState("");
   const [notes, setNotes] = useState("");
   const [lastKey, setLastKey] = useState("");
+
+  // "Finished"/"Dropped"/undefined — the selected status decides whether this
+  // game has an end date at all, and what the field is called.
+  const endDateLabel = (statuses ?? []).find((s) => s.code === status)?.endDateLabel;
 
   // Status list arrives asynchronously, so key on it too.
   const key = `${open}-${editing?.id ?? "new"}-${defaultStatus}`;
@@ -175,7 +179,7 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
     setRating(editing?.rating != null ? String(editing.rating) : "");
     setHours(String(editing?.hoursPlayed ?? 0));
     setStartedAt(editing?.startedAt ?? "");
-    setFinishedAt(editing?.finishedAt ?? "");
+    setEndedAt(editing?.endedAt ?? "");
     setNotes(editing?.notes ?? "");
   }
 
@@ -187,7 +191,8 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
       rating: rating === "" ? null : Number(rating),
       hoursPlayed: Number(hours) || 0,
       startedAt: startedAt || null,
-      finishedAt: finishedAt || null,
+      // Statuses without an end date never send one, whatever was typed before.
+      endedAt: endDateLabel ? endedAt || null : null,
       notes: notes || null,
     };
     const action = editing
@@ -289,15 +294,18 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
                 onChange={(e) => setStartedAt(e.target.value)}
               />
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="game-finished">Finished</Label>
-              <Input
-                id="game-finished"
-                type="date"
-                value={finishedAt}
-                onChange={(e) => setFinishedAt(e.target.value)}
-              />
-            </div>
+            {/* Only statuses that name an end date offer one (game_status.end_date_label). */}
+            {endDateLabel && (
+              <div className="grid gap-2">
+                <Label htmlFor="game-ended">{endDateLabel}</Label>
+                <Input
+                  id="game-ended"
+                  type="date"
+                  value={endedAt}
+                  onChange={(e) => setEndedAt(e.target.value)}
+                />
+              </div>
+            )}
           </div>
           <div className="grid gap-2">
             <Label htmlFor="game-notes">Notes</Label>

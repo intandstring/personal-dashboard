@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
-import type { Game, GameRequest, GameStatus } from "./types/games";
+import type { Game, GameRequest, GameStatus, GameStatusValue } from "./types/games";
 import type { LookupValue } from "./types/lookup";
 
 const GAMES_KEY = ["games"];
@@ -18,7 +18,7 @@ export function useGamePlatforms() {
 export function useGameStatuses() {
   return useQuery({
     queryKey: ["game-statuses"],
-    queryFn: () => api<LookupValue[]>("/api/games/statuses"),
+    queryFn: () => api<GameStatusValue[]>("/api/games/statuses"),
     staleTime: Infinity,
   });
 }
@@ -69,7 +69,7 @@ export function gameToRequest(game: Game): GameRequest {
     rating: game.rating,
     hoursPlayed: game.hoursPlayed,
     startedAt: game.startedAt,
-    finishedAt: game.finishedAt,
+    endedAt: game.endedAt,
     notes: game.notes,
   };
 }

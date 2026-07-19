@@ -9,7 +9,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -32,7 +34,7 @@ class FlywayMigrationTest {
 
         var result = flyway.migrate();
         assertThat(result.success).isTrue();
-        assertThat(result.migrationsExecuted).isEqualTo(5);
+        assertThat(result.migrationsExecuted).isEqualTo(6);
 
         try (Connection conn = DriverManager.getConnection(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
@@ -50,7 +52,24 @@ class FlywayMigrationTest {
             assertThat(count(conn, "game_platform")).isEqualTo(5);
             assertThat(count(conn, "game_status")).isEqualTo(4);
             assertThat(count(conn, "goal_status")).isEqualTo(3);
+
+            // Exactly the two "ended" statuses name an end date; the rest have none.
+            assertThat(endDateLabels(conn)).containsExactlyInAnyOrderEntriesOf(Map.of(
+                    "PLAYING", "", "BACKLOG", "", "FINISHED", "Finished", "DROPPED", "Dropped"));
         }
+    }
+
+    /** Reads game_status end-date labels, using "" for the NULL (no end date) case. */
+    private Map<String, String> endDateLabels(Connection conn) throws Exception {
+        Map<String, String> labels = new HashMap<>();
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("select code, end_date_label from game_status")) {
+            while (rs.next()) {
+                String label = rs.getString("end_date_label");
+                labels.put(rs.getString("code"), label == null ? "" : label);
+            }
+        }
+        return labels;
     }
 
     /** The lookup tables are the source of truth: the FK must reject unknown codes. */

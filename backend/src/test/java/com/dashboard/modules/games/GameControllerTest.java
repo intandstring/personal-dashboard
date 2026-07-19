@@ -92,4 +92,34 @@ class GameControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.title").exists());
     }
+
+    /** The end-date rule is data: statuses that have one say what it's called. */
+    @Test
+    void statusesExposeTheirEndDateLabel() throws Exception {
+        when(gameService.listStatuses()).thenReturn(List.of(
+                new GameStatusDto("PLAYING", "Playing", null, false),
+                new GameStatusDto("FINISHED", "Finished", "Finished", false),
+                new GameStatusDto("DROPPED", "Dropped", "Dropped", false)));
+
+        mockMvc.perform(get("/api/games/statuses"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].endDateLabel").doesNotExist())
+                .andExpect(jsonPath("$[1].endDateLabel").value("Finished"))
+                .andExpect(jsonPath("$[2].endDateLabel").value("Dropped"));
+    }
+
+    @Test
+    void createRejectsEndDateOnAStatusWithoutOne() throws Exception {
+        when(gameService.create(any()))
+                .thenThrow(new BadRequestException(
+                        "A game with status 'Backlog' cannot have an end date"));
+
+        mockMvc.perform(post("/api/games")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Hades II\",\"status\":\"BACKLOG\","
+                                + "\"hoursPlayed\":0,\"endedAt\":\"2026-07-19\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("A game with status 'Backlog' cannot have an end date"));
+    }
 }

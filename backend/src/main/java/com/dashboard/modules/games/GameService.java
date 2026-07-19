@@ -41,9 +41,9 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
-    public List<LookupDto> listStatuses() {
+    public List<GameStatusDto> listStatuses() {
         return statusRepository.findAllByOrderBySortOrderAsc().stream()
-                .map(s -> new LookupDto(s.getCode(), s.getLabel(), null, s.isDefault()))
+                .map(GameStatusDto::from)
                 .toList();
     }
 
@@ -58,6 +58,23 @@ public class GameService {
         if (request.platform() != null && !platformRepository.existsById(request.platform())) {
             throw new BadRequestException("Unknown game platform '%s'".formatted(request.platform()));
         }
+        requireEndDateAllowed(request);
+    }
+
+    /**
+     * Only statuses that name an end date may carry one, so a backlogged game
+     * can never hold a stale finish date. The UI hides the field for the rest;
+     * this is the guard for anything talking to the API directly.
+     */
+    private void requireEndDateAllowed(GameRequest request) {
+        if (request.endedAt() == null) {
+            return;
+        }
+        GameStatus status = statusRepository.findById(request.status()).orElseThrow();
+        if (!status.hasEndDate()) {
+            throw new BadRequestException(
+                    "A game with status '%s' cannot have an end date".formatted(status.getLabel()));
+        }
     }
 
     @Transactional
@@ -65,7 +82,7 @@ public class GameService {
         requireValidLookups(request);
         Game game = new Game(
                 request.title(), request.platform(), request.status(), request.rating(),
-                request.hoursPlayed(), request.startedAt(), request.finishedAt(), request.notes());
+                request.hoursPlayed(), request.startedAt(), request.endedAt(), request.notes());
         return GameDto.from(repository.save(game));
     }
 
@@ -76,7 +93,7 @@ public class GameService {
                 .orElseThrow(() -> new NotFoundException("Game %d not found".formatted(id)));
         game.update(
                 request.title(), request.platform(), request.status(), request.rating(),
-                request.hoursPlayed(), request.startedAt(), request.finishedAt(), request.notes());
+                request.hoursPlayed(), request.startedAt(), request.endedAt(), request.notes());
         return GameDto.from(game);
     }
 

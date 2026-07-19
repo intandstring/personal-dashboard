@@ -10,7 +10,7 @@ public record GameDto(
         Integer rating,
         double hoursPlayed,
         LocalDate startedAt,
-        LocalDate finishedAt,
+        LocalDate endedAt,
         String notes) {
 
     static GameDto from(Game game) {
@@ -22,7 +22,7 @@ public record GameDto(
                 game.getRating(),
                 game.getHoursPlayed(),
                 game.getStartedAt(),
-                game.getFinishedAt(),
+                game.getEndedAt(),
                 game.getNotes());
     }
 }
