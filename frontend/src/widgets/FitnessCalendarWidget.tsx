@@ -70,6 +70,24 @@ interface DialogState {
 
 const CLOSED: DialogState = { open: false, workout: null, date: "" };
 
+/**
+ * Duration as a clock reading — ":50", "1:30" — which fits a ~50px month cell
+ * where "50 min" does not. The tooltip spells the unit out in full.
+ */
+function clockDuration(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return hours > 0 ? `${hours}:${String(rest).padStart(2, "0")}` : `:${String(rest).padStart(2, "0")}`;
+}
+
+/** Spoken form for tooltips and screen readers: "1 h 30 min", "50 min". */
+function spokenDuration(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest} min`;
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}
+
 export function FitnessCalendarWidget() {
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [dialog, setDialog] = useState<DialogState>(CLOSED);
@@ -105,7 +123,7 @@ export function FitnessCalendarWidget() {
           w.amount != null ? ` · ${w.amount.toLocaleString()}${unit ? ` ${unit}` : ""}` : "";
         return {
           id: String(w.id),
-          title: `${type?.label ?? w.type} · ${w.durationMinutes}m${amountPart}`,
+          title: `${type?.label ?? w.type} · ${spokenDuration(w.durationMinutes)}${amountPart}`,
           start: w.date,
           allDay: true,
           extendedProps: { icon: type?.icon, durationMinutes: w.durationMinutes },
@@ -125,8 +143,9 @@ export function FitnessCalendarWidget() {
     setDialog({ open: true, workout: null, date: arg.dateStr });
   };
 
-  // Icon + duration on the chip; the full "type · duration" stays in the
-  // event title for tooltips and screen readers.
+  // Icon + clock duration is all a ~50px month cell fits; the full
+  // "type · duration · amount" stays in the event title, which the tooltip
+  // shows on hover and screen readers announce.
   const renderEvent = (arg: EventContentArg) => {
     const { icon, durationMinutes } = arg.event.extendedProps as {
       icon?: string;
@@ -137,9 +156,10 @@ export function FitnessCalendarWidget() {
       <Tooltip>
         <TooltipTrigger
           render={
-            <span className="inline-flex items-center gap-1 px-1">
-              <Icon className="size-3.5 shrink-0" />
-              <span>{durationMinutes}m</span>
+            // Sized to fit the widest reading ("2:00") in a ~44px chip.
+            <span className="inline-flex items-center gap-0.5 px-0.5 text-[11px] leading-none">
+              <Icon className="size-3 shrink-0" />
+              <span className="whitespace-nowrap">{clockDuration(durationMinutes)}</span>
             </span>
           }
         />
@@ -170,6 +190,8 @@ export function FitnessCalendarWidget() {
           height="100%"
           headerToolbar={{ left: "prev,next today", center: "title", right: "" }}
           events={events}
+          dayMaxEvents={2}
+          moreLinkClick="popover"
           eventContent={renderEvent}
           datesSet={onDatesSet}
           dateClick={onDateClick}
