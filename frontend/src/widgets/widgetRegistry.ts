@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Sparkles } from "lucide-react";
+import { Dumbbell, Sparkles } from "lucide-react";
+import { FitnessCalendarWidget } from "./FitnessCalendarWidget";
 import { HelloWidget } from "./HelloWidget";
 
 export interface WidgetDefinition {
@@ -21,6 +22,12 @@ export const widgetRegistry: Record<string, WidgetDefinition> = {
     title: "Hello",
     defaultSize: { w: 3, h: 2 },
     icon: Sparkles,
+  },
+  "fitness-calendar": {
+    component: FitnessCalendarWidget,
+    title: "Fitness Calendar",
+    defaultSize: { w: 6, h: 5 },
+    icon: Dumbbell,
   },
 };
 
