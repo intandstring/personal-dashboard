@@ -1,6 +1,8 @@
 import { Plus } from "lucide-react";
 import { gameToRequest, useGames, useUpdateGame } from "@/api/games";
+import { GAME_PLATFORM_LABELS } from "@/api/types/games";
 import { Button } from "@/components/ui/button";
+import { platformIcon } from "./gamePlatformIcons";
 
 export function NowPlayingWidget() {
   const { data: games, isLoading } = useGames("PLAYING");
@@ -27,9 +29,17 @@ export function NowPlayingWidget() {
         >
           <div className="min-w-0">
             <p className="truncate text-sm font-medium">{game.title}</p>
-            <p className="text-xs text-muted-foreground">
-              {game.platform ? `${game.platform} · ` : ""}
-              {game.hoursPlayed}h played
+            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+              {game.platform && (
+                <>
+                  {(() => {
+                    const Icon = platformIcon(game.platform);
+                    return <Icon className="size-3.5 shrink-0" />;
+                  })()}
+                  <span>{GAME_PLATFORM_LABELS[game.platform]} ·</span>
+                </>
+              )}
+              <span>{game.hoursPlayed}h played</span>
             </p>
           </div>
           <Button

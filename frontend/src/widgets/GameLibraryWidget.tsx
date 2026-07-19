@@ -1,8 +1,14 @@
 import { useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { useCreateGame, useDeleteGame, useGames, useUpdateGame } from "@/api/games";
-import type { Game, GameRequest, GameStatus } from "@/api/types/games";
-import { GAME_STATUSES, GAME_STATUS_LABELS } from "@/api/types/games";
+import type { Game, GamePlatform, GameRequest, GameStatus } from "@/api/types/games";
+import {
+  GAME_PLATFORMS,
+  GAME_PLATFORM_LABELS,
+  GAME_STATUSES,
+  GAME_STATUS_LABELS,
+} from "@/api/types/games";
+import { platformIcon } from "./gamePlatformIcons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +20,12 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -65,7 +77,9 @@ export function GameLibraryWidget() {
             {(games ?? []).map((game) => (
               <tr key={game.id} className="border-t">
                 <td className="max-w-40 truncate py-1.5 pr-2 font-medium">{game.title}</td>
-                <td className="py-1.5 pr-2 text-muted-foreground">{game.platform ?? "—"}</td>
+                <td className="py-1.5 pr-2 text-muted-foreground">
+                  {game.platform ? <PlatformLabel platform={game.platform} /> : "—"}
+                </td>
                 <td className="py-1.5 pr-2">
                   <Badge className={STATUS_BADGE[game.status]}>
                     {GAME_STATUS_LABELS[game.status]}
@@ -100,6 +114,16 @@ export function GameLibraryWidget() {
   );
 }
 
+function PlatformLabel({ platform }: { platform: GamePlatform }) {
+  const Icon = platformIcon(platform);
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <Icon className="size-4 shrink-0" />
+      {GAME_PLATFORM_LABELS[platform]}
+    </span>
+  );
+}
+
 const selectClass =
   "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
@@ -112,7 +136,7 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
   const open = game !== null;
 
   const [title, setTitle] = useState("");
-  const [platform, setPlatform] = useState("");
+  const [platform, setPlatform] = useState<GamePlatform | "">("");
   const [status, setStatus] = useState<GameStatus>("BACKLOG");
   const [rating, setRating] = useState("");
   const [hours, setHours] = useState("0");
@@ -126,6 +150,7 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
     setLastKey(key);
     setTitle(editing?.title ?? "");
     setPlatform(editing?.platform ?? "");
+
     setStatus(editing?.status ?? "BACKLOG");
     setRating(editing?.rating != null ? String(editing.rating) : "");
     setHours(String(editing?.hoursPlayed ?? 0));
@@ -137,7 +162,7 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
   const save = () => {
     const request: GameRequest = {
       title: title.trim(),
-      platform: platform.trim() || null,
+      platform: platform || null,
       status,
       rating: rating === "" ? null : Number(rating),
       hoursPlayed: Number(hours) || 0,
@@ -169,12 +194,26 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-2">
               <Label htmlFor="game-platform">Platform</Label>
-              <Input
-                id="game-platform"
+              <Select
                 value={platform}
-                onChange={(e) => setPlatform(e.target.value)}
-                placeholder="PC, Switch…"
-              />
+                onValueChange={(value) => setPlatform((value ?? "") as GamePlatform | "")}
+              >
+                <SelectTrigger id="game-platform" className="w-full">
+                  {platform ? (
+                    <PlatformLabel platform={platform} />
+                  ) : (
+                    <span className="text-muted-foreground">None</span>
+                  )}
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">None</SelectItem>
+                  {GAME_PLATFORMS.map((p) => (
+                    <SelectItem key={p} value={p}>
+                      <PlatformLabel platform={p} />
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="game-status">Status</Label>

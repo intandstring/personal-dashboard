@@ -21,8 +21,9 @@ public class Game {
     @Column(nullable = false, length = 200)
     private String title;
 
+    @Enumerated(EnumType.STRING)
     @Column(length = 64)
-    private String platform;
+    private GamePlatform platform;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
@@ -45,7 +46,7 @@ public class Game {
     protected Game() {
     }
 
-    public Game(String title, String platform, GameStatus status, Integer rating,
+    public Game(String title, GamePlatform platform, GameStatus status, Integer rating,
                 double hoursPlayed, LocalDate startedAt, LocalDate finishedAt, String notes) {
         this.title = title;
         this.platform = platform;
@@ -57,7 +58,7 @@ public class Game {
         this.notes = notes;
     }
 
-    public void update(String title, String platform, GameStatus status, Integer rating,
+    public void update(String title, GamePlatform platform, GameStatus status, Integer rating,
                        double hoursPlayed, LocalDate startedAt, LocalDate finishedAt, String notes) {
         this.title = title;
         this.platform = platform;
@@ -77,7 +78,7 @@ public class Game {
         return title;
     }
 
-    public String getPlatform() {
+    public GamePlatform getPlatform() {
         return platform;
     }
 

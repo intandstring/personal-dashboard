@@ -25,7 +25,7 @@ class GameControllerTest {
     private GameService gameService;
 
     private final GameDto sample = new GameDto(
-            1L, "Hades II", "PC", GameStatus.PLAYING, null, 12.5, null, null, null);
+            1L, "Hades II", GamePlatform.PC, GameStatus.PLAYING, null, 12.5, null, null, null);
 
     @Test
     void listFiltersByStatus() throws Exception {
@@ -52,6 +52,27 @@ class GameControllerTest {
                         .content("{\"title\":\"Hades II\",\"status\":\"PLAYING\",\"hoursPlayed\":0}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1));
+    }
+
+    @Test
+    void createAcceptsKnownPlatform() throws Exception {
+        when(gameService.create(any())).thenReturn(sample);
+
+        mockMvc.perform(post("/api/games")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Metroid Prime 4\",\"platform\":\"SWITCH_2\","
+                                + "\"status\":\"BACKLOG\",\"hoursPlayed\":0}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.platform").value("PC"));
+    }
+
+    @Test
+    void createRejectsUnknownPlatform() throws Exception {
+        mockMvc.perform(post("/api/games")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Some Game\",\"platform\":\"DREAMCAST\","
+                                + "\"status\":\"BACKLOG\",\"hoursPlayed\":0}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

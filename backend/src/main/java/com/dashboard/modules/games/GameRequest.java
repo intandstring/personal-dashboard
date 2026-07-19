@@ -10,7 +10,7 @@ import java.time.LocalDate;
 
 public record GameRequest(
         @NotBlank @Size(max = 200) String title,
-        @Size(max = 64) String platform,
+        GamePlatform platform,
         @NotNull GameStatus status,
         @Min(1) @Max(10) Integer rating,
         @PositiveOrZero double hoursPlayed,
