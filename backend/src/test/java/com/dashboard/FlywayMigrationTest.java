@@ -32,7 +32,7 @@ class FlywayMigrationTest {
 
         var result = flyway.migrate();
         assertThat(result.success).isTrue();
-        assertThat(result.migrationsExecuted).isEqualTo(4);
+        assertThat(result.migrationsExecuted).isEqualTo(5);
 
         try (Connection conn = DriverManager.getConnection(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
@@ -43,7 +43,8 @@ class FlywayMigrationTest {
             }
             assertThat(tables).contains(
                     "dashboard_layout", "workout", "game", "goal", "goal_progress",
-                    "workout_type", "game_platform", "game_status", "goal_status");
+                    "workout_type", "game_platform", "game_status", "goal_status",
+                    "goal_subtask");
 
             assertThat(count(conn, "workout_type")).isEqualTo(8);
             assertThat(count(conn, "game_platform")).isEqualTo(5);

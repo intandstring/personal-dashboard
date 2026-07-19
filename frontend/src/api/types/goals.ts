@@ -11,6 +11,9 @@ export interface Goal {
   unit: string | null;
   deadline: string | null;
   status: GoalStatus;
+  /** Checklist summary; when subtaskCount > 0 the goal's progress is derived. */
+  subtaskCount: number;
+  subtasksDone: number;
 }
 
 export interface GoalRequest {
@@ -34,6 +37,19 @@ export interface GoalProgress {
 export interface GoalProgressRequest {
   value: number;
   note?: string | null;
+}
+
+export interface GoalSubtask {
+  id: number;
+  goalId: number;
+  title: string;
+  done: boolean;
+  sortOrder: number;
+}
+
+export interface GoalSubtaskRequest {
+  title: string;
+  done: boolean;
 }
 
 /** Goals in this status are what the Goals widget lists by default. */

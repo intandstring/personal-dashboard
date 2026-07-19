@@ -66,6 +66,19 @@ public class Goal {
         this.currentValue = value;
     }
 
+    /**
+     * Restates progress as the share of subtasks ticked off, scaled to this
+     * goal's own target so the progress bar and the chart keep their unit.
+     * Called whenever a subtask is added, edited or removed.
+     */
+    public void recalculateFrom(long subtaskCount, long subtasksDone) {
+        if (subtaskCount <= 0) {
+            return;
+        }
+        double fraction = (double) subtasksDone / subtaskCount;
+        this.currentValue = Math.round(targetValue * fraction * 100.0) / 100.0;
+    }
+
     public Long getId() {
         return id;
     }

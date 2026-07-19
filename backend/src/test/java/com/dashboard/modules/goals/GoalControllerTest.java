@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.dashboard.core.error.BadRequestException;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,7 @@ class GoalControllerTest {
     private GoalService goalService;
 
     private final GoalDto sample = new GoalDto(
-            1L, "Read 24 books", null, 24, 7, "books", null, "ACTIVE");
+            1L, "Read 24 books", null, 24, 7, "books", null, "ACTIVE", 0, 0);
 
     @Test
     void listReturnsGoals() throws Exception {
@@ -50,6 +51,55 @@ class GoalControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.value").value(10.0))
                 .andExpect(jsonPath("$.goalId").value(1));
+    }
+
+    @Test
+    void subtasksAreListedForAGoal() throws Exception {
+        when(goalService.listSubtasks(1L)).thenReturn(List.of(
+                new GoalSubtaskDto(9L, 1L, "Pick a book", true, 0),
+                new GoalSubtaskDto(10L, 1L, "Read it", false, 1)));
+
+        mockMvc.perform(get("/api/goals/1/subtasks"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Pick a book"))
+                .andExpect(jsonPath("$[0].done").value(true))
+                .andExpect(jsonPath("$[1].done").value(false));
+    }
+
+    @Test
+    void addSubtaskReturns201() throws Exception {
+        when(goalService.addSubtask(eq(1L), any()))
+                .thenReturn(new GoalSubtaskDto(11L, 1L, "Pick a book", false, 0));
+
+        mockMvc.perform(post("/api/goals/1/subtasks")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Pick a book\",\"done\":false}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.title").value("Pick a book"))
+                .andExpect(jsonPath("$.goalId").value(1));
+    }
+
+    @Test
+    void addSubtaskRejectsBlankTitle() throws Exception {
+        mockMvc.perform(post("/api/goals/1/subtasks")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"  \",\"done\":false}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.title").exists());
+    }
+
+    /** Progress on a checklist-tracked goal must come from its subtasks. */
+    @Test
+    void logProgressRejectedWhenGoalHasSubtasks() throws Exception {
+        when(goalService.logProgress(eq(1L), any()))
+                .thenThrow(new BadRequestException("Goal 1 tracks progress through its subtasks"));
+
+        mockMvc.perform(post("/api/goals/1/progress")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"value\":10}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "Goal 1 tracks progress through its subtasks"));
     }
 
     @Test

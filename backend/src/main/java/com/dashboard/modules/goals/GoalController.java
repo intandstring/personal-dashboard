@@ -62,4 +62,30 @@ public class GoalController {
             @PathVariable Long id, @RequestBody @Valid GoalProgressRequest request) {
         return goalService.logProgress(id, request);
     }
+
+    @GetMapping("/{id}/subtasks")
+    public List<GoalSubtaskDto> subtasks(@PathVariable Long id) {
+        return goalService.listSubtasks(id);
+    }
+
+    @PostMapping("/{id}/subtasks")
+    @ResponseStatus(HttpStatus.CREATED)
+    public GoalSubtaskDto addSubtask(
+            @PathVariable Long id, @RequestBody @Valid GoalSubtaskRequest request) {
+        return goalService.addSubtask(id, request);
+    }
+
+    @PutMapping("/{id}/subtasks/{subtaskId}")
+    public GoalSubtaskDto updateSubtask(
+            @PathVariable Long id,
+            @PathVariable Long subtaskId,
+            @RequestBody @Valid GoalSubtaskRequest request) {
+        return goalService.updateSubtask(id, subtaskId, request);
+    }
+
+    @DeleteMapping("/{id}/subtasks/{subtaskId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteSubtask(@PathVariable Long id, @PathVariable Long subtaskId) {
+        goalService.deleteSubtask(id, subtaskId);
+    }
 }

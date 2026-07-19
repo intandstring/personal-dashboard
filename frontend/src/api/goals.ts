@@ -1,6 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
-import type { Goal, GoalProgress, GoalProgressRequest, GoalRequest } from "./types/goals";
+import type {
+  Goal,
+  GoalProgress,
+  GoalProgressRequest,
+  GoalRequest,
+  GoalSubtask,
+  GoalSubtaskRequest,
+} from "./types/goals";
 import type { LookupValue } from "./types/lookup";
 
 const GOALS_KEY = ["goals"];
@@ -69,5 +76,66 @@ export function useLogGoalProgress() {
         body: JSON.stringify(request),
       }),
     onSuccess: invalidate,
+  });
+}
+
+export function useGoalSubtasks(goalId: number | null) {
+  return useQuery({
+    queryKey: [...GOALS_KEY, goalId, "subtasks"],
+    queryFn: () => api<GoalSubtask[]>(`/api/goals/${goalId}/subtasks`),
+    enabled: goalId !== null,
+  });
+}
+
+/**
+ * Ticking a subtask changes the parent goal's derived progress, so subtask
+ * mutations invalidate the goal list as well as the checklist.
+ */
+function useInvalidateSubtasks() {
+  const queryClient = useQueryClient();
+  return (goalId: number) => {
+    queryClient.invalidateQueries({ queryKey: [...GOALS_KEY, goalId, "subtasks"] });
+    queryClient.invalidateQueries({ queryKey: GOALS_KEY });
+  };
+}
+
+export function useAddGoalSubtask() {
+  const invalidate = useInvalidateSubtasks();
+  return useMutation({
+    mutationFn: ({ goalId, request }: { goalId: number; request: GoalSubtaskRequest }) =>
+      api<GoalSubtask>(`/api/goals/${goalId}/subtasks`, {
+        method: "POST",
+        body: JSON.stringify(request),
+      }),
+    onSuccess: (_data, { goalId }) => invalidate(goalId),
+  });
+}
+
+export function useUpdateGoalSubtask() {
+  const invalidate = useInvalidateSubtasks();
+  return useMutation({
+    mutationFn: ({
+      goalId,
+      subtaskId,
+      request,
+    }: {
+      goalId: number;
+      subtaskId: number;
+      request: GoalSubtaskRequest;
+    }) =>
+      api<GoalSubtask>(`/api/goals/${goalId}/subtasks/${subtaskId}`, {
+        method: "PUT",
+        body: JSON.stringify(request),
+      }),
+    onSuccess: (_data, { goalId }) => invalidate(goalId),
+  });
+}
+
+export function useDeleteGoalSubtask() {
+  const invalidate = useInvalidateSubtasks();
+  return useMutation({
+    mutationFn: ({ goalId, subtaskId }: { goalId: number; subtaskId: number }) =>
+      api<void>(`/api/goals/${goalId}/subtasks/${subtaskId}`, { method: "DELETE" }),
+    onSuccess: (_data, { goalId }) => invalidate(goalId),
   });
 }

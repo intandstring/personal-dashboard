@@ -2,6 +2,10 @@ package com.dashboard.modules.goals;
 
 import java.time.LocalDate;
 
+/**
+ * {@code subtaskCount}/{@code subtasksDone} let the UI render the checklist
+ * summary and hide direct progress logging without a second request per goal.
+ */
 public record GoalDto(
         Long id,
         String title,
@@ -10,9 +14,11 @@ public record GoalDto(
         double currentValue,
         String unit,
         LocalDate deadline,
-        String status) {
+        String status,
+        long subtaskCount,
+        long subtasksDone) {
 
-    static GoalDto from(Goal goal) {
+    static GoalDto from(Goal goal, long subtaskCount, long subtasksDone) {
         return new GoalDto(
                 goal.getId(),
                 goal.getTitle(),
@@ -21,6 +27,8 @@ public record GoalDto(
                 goal.getCurrentValue(),
                 goal.getUnit(),
                 goal.getDeadline(),
-                goal.getStatus());
+                goal.getStatus(),
+                subtaskCount,
+                subtasksDone);
     }
 }
