@@ -15,7 +15,18 @@ cp .env.example .env        # then edit DB_PASSWORD
 docker compose up --build
 ```
 
-Open http://localhost:8080 — the Spring container serves both the UI and the API. Data survives restarts via the `pgdata` named volume.
+Open http://localhost:8080 — the Spring container serves both the UI and the API.
+
+### Data durability
+
+Postgres data lives in the **external** volume `personal-dashboard-pgdata` (create it once with `docker volume create personal-dashboard-pgdata` on a new machine). Because it's external, `docker compose down -v` will **not** delete it — data survives restarts, rebuilds, and accidental `-v`. To truly wipe it: `docker volume rm personal-dashboard-pgdata` while the stack is down.
+
+Backups:
+
+```sh
+scripts/backup.sh                                # writes backups/dashboard-<timestamp>.dump
+scripts/restore.sh backups/dashboard-<ts>.dump   # replaces current data (asks first)
+```
 
 ## Local development
 

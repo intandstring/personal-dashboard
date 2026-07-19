@@ -28,4 +28,8 @@ services:
         condition: service_healthy
 
 volumes:
+  # External so `docker compose down -v` can never delete it.
+  # Created once with: docker volume create personal-dashboard-pgdata
   pgdata:
+    external: true
+    name: personal-dashboard-pgdata
