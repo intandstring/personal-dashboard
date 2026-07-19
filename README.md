@@ -1,0 +1,67 @@
+# Personal Dashboard
+
+A modular personal dashboard: draggable/resizable widgets for fitness (workout calendar), games (library + now playing), and goals (progress bars + trend charts). Layout and data persist in PostgreSQL.
+
+## Stack
+
+- **Backend** — Java 21, Spring Boot 3.5, Spring Data JPA, Flyway, PostgreSQL 16
+- **Frontend** — React 18 + TypeScript + Vite, TanStack Query, Tailwind CSS 4, shadcn/ui, react-grid-layout, FullCalendar, Recharts
+- **Infra** — Docker Compose (two containers: `postgres` + `app`); Spring serves the built React bundle
+
+## Quick start (Docker)
+
+```sh
+cp .env.example .env        # then edit DB_PASSWORD
+docker compose up --build
+```
+
+Open http://localhost:8080 — the Spring container serves both the UI and the API. Data survives restarts via the `pgdata` named volume.
+
+## Local development
+
+Run Postgres (the compose service works fine):
+
+```sh
+docker compose up -d postgres
+```
+
+Backend (http://localhost:8080, profile `local` reads `DB_*` env vars or defaults):
+
+```sh
+cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+Frontend (http://localhost:5173, proxies `/api` to :8080):
+
+```sh
+cd frontend && npm install && npm run dev
+```
+
+### Tests
+
+```sh
+cd backend && ./mvnw test          # controller slice tests + Flyway migration test (needs Docker)
+cd frontend && npm run build       # typecheck + production build
+```
+
+## Architecture
+
+```
+backend/
+  src/main/java/com/dashboard/
+    core/            shared: layout API, error handling
+    modules/
+      fitness/       workout entity/service/controller  (/api/fitness/workouts)
+      games/         game tracking                      (/api/games)
+      goals/         goals + progress log               (/api/goals)
+  src/main/resources/db/migration/   Flyway: V1__core_init.sql, V2__fitness_init.sql, …
+frontend/
+  src/api/           fetch client, TanStack Query hooks, types mirroring backend DTOs
+  src/widgets/       one file per widget + widgetRegistry.ts
+  src/components/    dashboard shell (WidgetChrome, AddWidgetPicker, ThemeToggle, ui/)
+  src/pages/         DashboardPage (react-grid-layout, debounced layout persistence)
+```
+
+Principles: feature modules are isolated (`core` is the only shared package); all schema changes go through Flyway (`V<n>__<module>_<desc>.sql`, never edit an applied migration); DTOs at the API boundary only; every endpoint has a mirrored TypeScript type and query hook.
+
+**Adding a widget:** see [ADDING_A_WIDGET.md](ADDING_A_WIDGET.md) — one backend package, one migration, one component, one registry entry.

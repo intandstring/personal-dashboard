@@ -5,6 +5,7 @@ import "react-grid-layout/css/styles.css";
 import { useLayout, useSaveLayout } from "@/api/layout";
 import type { WidgetLayout } from "@/api/types/layout";
 import { AddWidgetPicker } from "@/components/AddWidgetPicker";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { WidgetChrome } from "@/components/WidgetChrome";
 import { getWidgetDefinition } from "@/widgets/widgetRegistry";
 
@@ -116,10 +117,13 @@ export function DashboardPage() {
     <div className="min-h-screen bg-background text-foreground">
       <header className="flex items-center justify-between border-b px-6 py-4">
         <h1 className="text-xl font-semibold">Personal Dashboard</h1>
-        <AddWidgetPicker
-          activeKeys={visibleRows.map((row) => row.widgetKey)}
-          onAdd={addWidget}
-        />
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <AddWidgetPicker
+            activeKeys={visibleRows.map((row) => row.widgetKey)}
+            onAdd={addWidget}
+          />
+        </div>
       </header>
       <main className="p-4">
         {/* react-grid-layout ships React 19-style ref types; cast for React 18 */}

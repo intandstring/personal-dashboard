@@ -1,0 +1,65 @@
+package com.dashboard.modules.games;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+@WebMvcTest(GameController.class)
+class GameControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private GameService gameService;
+
+    private final GameDto sample = new GameDto(
+            1L, "Hades II", "PC", GameStatus.PLAYING, null, 12.5, null, null, null);
+
+    @Test
+    void listFiltersByStatus() throws Exception {
+        when(gameService.list(GameStatus.PLAYING)).thenReturn(List.of(sample));
+
+        mockMvc.perform(get("/api/games?status=PLAYING"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Hades II"))
+                .andExpect(jsonPath("$[0].status").value("PLAYING"));
+    }
+
+    @Test
+    void listRejectsUnknownStatus() throws Exception {
+        mockMvc.perform(get("/api/games?status=NOPE"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void createReturns201() throws Exception {
+        when(gameService.create(any())).thenReturn(sample);
+
+        mockMvc.perform(post("/api/games")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Hades II\",\"status\":\"PLAYING\",\"hoursPlayed\":0}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(1));
+    }
+
+    @Test
+    void createRejectsBlankTitle() throws Exception {
+        mockMvc.perform(post("/api/games")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"\",\"status\":\"BACKLOG\",\"hoursPlayed\":0}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.title").exists());
+    }
+}
