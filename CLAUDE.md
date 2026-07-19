@@ -8,7 +8,7 @@ A modular personal dashboard built in phases (see the implementation plan): Spri
 
 ## Stack (fixed decisions — do not substitute)
 
-- **Backend:** Java 21, Spring Boot 3.x, Spring Data JPA, Spring Web, Maven (wrapper: `./mvnw`)
+- **Backend:** Java 21, Spring Boot 4.x, Spring Data JPA, Spring Web MVC, Maven (wrapper: `./mvnw`). Note the Boot 4 modular naming: `spring-boot-starter-webmvc`, `spring-boot-starter-flyway`, per-module test starters (`spring-boot-starter-webmvc-test`), and `@WebMvcTest` lives in `org.springframework.boot.webmvc.test.autoconfigure`.
 - **Database:** PostgreSQL 16; **all** schema changes go through Flyway — never modify schema outside Flyway
 - **Frontend:** React 18 + TypeScript + Vite, TanStack Query, Tailwind CSS, shadcn/ui, react-grid-layout, FullCalendar (React), Recharts
 - **Infra:** Docker Compose (`postgres` + `app`); multi-stage Dockerfile builds the frontend and copies `dist/` into Spring's static resources

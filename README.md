@@ -4,7 +4,7 @@ A modular personal dashboard: draggable/resizable widgets for fitness (workout c
 
 ## Stack
 
-- **Backend** — Java 21, Spring Boot 3.5, Spring Data JPA, Flyway, PostgreSQL 16
+- **Backend** — Java 21, Spring Boot 4.1, Spring Data JPA, Flyway, PostgreSQL 16
 - **Frontend** — React 18 + TypeScript + Vite, TanStack Query, Tailwind CSS 4, shadcn/ui, react-grid-layout, FullCalendar, Recharts
 - **Infra** — Docker Compose (two containers: `postgres` + `app`); Spring serves the built React bundle
 
