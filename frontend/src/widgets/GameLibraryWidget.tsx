@@ -1,0 +1,266 @@
+import { useState } from "react";
+import { Pencil, Plus } from "lucide-react";
+import { useCreateGame, useDeleteGame, useGames, useUpdateGame } from "@/api/games";
+import type { Game, GameRequest, GameStatus } from "@/api/types/games";
+import { GAME_STATUSES, GAME_STATUS_LABELS } from "@/api/types/games";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+
+type Filter = GameStatus | "ALL";
+
+const STATUS_BADGE: Record<GameStatus, string> = {
+  PLAYING: "bg-green-500/15 text-green-700 dark:text-green-400",
+  FINISHED: "bg-blue-500/15 text-blue-700 dark:text-blue-400",
+  BACKLOG: "bg-muted text-muted-foreground",
+  DROPPED: "bg-red-500/15 text-red-700 dark:text-red-400",
+};
+
+export function GameLibraryWidget() {
+  const [filter, setFilter] = useState<Filter>("ALL");
+  const [dialogGame, setDialogGame] = useState<Game | null | "new">(null);
+  const { data: games } = useGames(filter === "ALL" ? undefined : filter);
+
+  return (
+    <div className="flex h-full flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)}>
+          <TabsList>
+            <TabsTrigger value="ALL">All</TabsTrigger>
+            {GAME_STATUSES.map((s) => (
+              <TabsTrigger key={s} value={s}>
+                {GAME_STATUS_LABELS[s]}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+        <Button size="sm" onClick={() => setDialogGame("new")}>
+          <Plus className="size-4" />
+          Add
+        </Button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto">
+        <table className="w-full text-sm">
+          <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground">
+            <tr>
+              <th className="py-1.5 pr-2 font-medium">Title</th>
+              <th className="py-1.5 pr-2 font-medium">Platform</th>
+              <th className="py-1.5 pr-2 font-medium">Status</th>
+              <th className="py-1.5 pr-2 font-medium">Hours</th>
+              <th className="py-1.5 pr-2 font-medium">Rating</th>
+              <th className="py-1.5 font-medium"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {(games ?? []).map((game) => (
+              <tr key={game.id} className="border-t">
+                <td className="max-w-40 truncate py-1.5 pr-2 font-medium">{game.title}</td>
+                <td className="py-1.5 pr-2 text-muted-foreground">{game.platform ?? "—"}</td>
+                <td className="py-1.5 pr-2">
+                  <Badge className={STATUS_BADGE[game.status]}>
+                    {GAME_STATUS_LABELS[game.status]}
+                  </Badge>
+                </td>
+                <td className="py-1.5 pr-2">{game.hoursPlayed}</td>
+                <td className="py-1.5 pr-2">{game.rating ?? "—"}</td>
+                <td className="py-1.5 text-right">
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Edit ${game.title}`}
+                    onClick={() => setDialogGame(game)}
+                  >
+                    <Pencil className="size-3.5" />
+                  </Button>
+                </td>
+              </tr>
+            ))}
+            {(games ?? []).length === 0 && (
+              <tr>
+                <td colSpan={6} className="py-4 text-center text-muted-foreground">
+                  No games here yet.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <GameDialog game={dialogGame} onClose={() => setDialogGame(null)} />
+    </div>
+  );
+}
+
+const selectClass =
+  "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+
+function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () => void }) {
+  const createGame = useCreateGame();
+  const updateGame = useUpdateGame();
+  const deleteGame = useDeleteGame();
+
+  const editing = game !== null && game !== "new" ? game : null;
+  const open = game !== null;
+
+  const [title, setTitle] = useState("");
+  const [platform, setPlatform] = useState("");
+  const [status, setStatus] = useState<GameStatus>("BACKLOG");
+  const [rating, setRating] = useState("");
+  const [hours, setHours] = useState("0");
+  const [startedAt, setStartedAt] = useState("");
+  const [finishedAt, setFinishedAt] = useState("");
+  const [notes, setNotes] = useState("");
+  const [lastKey, setLastKey] = useState("");
+
+  const key = `${open}-${editing?.id ?? "new"}`;
+  if (open && key !== lastKey) {
+    setLastKey(key);
+    setTitle(editing?.title ?? "");
+    setPlatform(editing?.platform ?? "");
+    setStatus(editing?.status ?? "BACKLOG");
+    setRating(editing?.rating != null ? String(editing.rating) : "");
+    setHours(String(editing?.hoursPlayed ?? 0));
+    setStartedAt(editing?.startedAt ?? "");
+    setFinishedAt(editing?.finishedAt ?? "");
+    setNotes(editing?.notes ?? "");
+  }
+
+  const save = () => {
+    const request: GameRequest = {
+      title: title.trim(),
+      platform: platform.trim() || null,
+      status,
+      rating: rating === "" ? null : Number(rating),
+      hoursPlayed: Number(hours) || 0,
+      startedAt: startedAt || null,
+      finishedAt: finishedAt || null,
+      notes: notes || null,
+    };
+    const action = editing
+      ? updateGame.mutateAsync({ id: editing.id, request })
+      : createGame.mutateAsync(request);
+    action.then(onClose);
+  };
+
+  const remove = () => {
+    if (editing) deleteGame.mutateAsync(editing.id).then(onClose);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{editing ? "Edit game" : "Add game"}</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-4">
+          <div className="grid gap-2">
+            <Label htmlFor="game-title">Title</Label>
+            <Input id="game-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="game-platform">Platform</Label>
+              <Input
+                id="game-platform"
+                value={platform}
+                onChange={(e) => setPlatform(e.target.value)}
+                placeholder="PC, Switch…"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="game-status">Status</Label>
+              <select
+                id="game-status"
+                className={selectClass}
+                value={status}
+                onChange={(e) => setStatus(e.target.value as GameStatus)}
+              >
+                {GAME_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {GAME_STATUS_LABELS[s]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="game-hours">Hours played</Label>
+              <Input
+                id="game-hours"
+                type="number"
+                min={0}
+                step={0.5}
+                value={hours}
+                onChange={(e) => setHours(e.target.value)}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="game-rating">Rating (1–10)</Label>
+              <Input
+                id="game-rating"
+                type="number"
+                min={1}
+                max={10}
+                value={rating}
+                onChange={(e) => setRating(e.target.value)}
+                placeholder="—"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="game-started">Started</Label>
+              <Input
+                id="game-started"
+                type="date"
+                value={startedAt}
+                onChange={(e) => setStartedAt(e.target.value)}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="game-finished">Finished</Label>
+              <Input
+                id="game-finished"
+                type="date"
+                value={finishedAt}
+                onChange={(e) => setFinishedAt(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="game-notes">Notes</Label>
+            <Textarea
+              id="game-notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Optional"
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          {editing && (
+            <Button variant="destructive" onClick={remove}>
+              Delete
+            </Button>
+          )}
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={save} disabled={!title.trim()}>
+            Save
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

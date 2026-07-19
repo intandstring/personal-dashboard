@@ -1,8 +1,10 @@
 import type { ComponentType } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Dumbbell, Sparkles } from "lucide-react";
+import { Dumbbell, Gamepad2, Library, Sparkles } from "lucide-react";
 import { FitnessCalendarWidget } from "./FitnessCalendarWidget";
+import { GameLibraryWidget } from "./GameLibraryWidget";
 import { HelloWidget } from "./HelloWidget";
+import { NowPlayingWidget } from "./NowPlayingWidget";
 
 export interface WidgetDefinition {
   component: ComponentType;
@@ -28,6 +30,18 @@ export const widgetRegistry: Record<string, WidgetDefinition> = {
     title: "Fitness Calendar",
     defaultSize: { w: 6, h: 5 },
     icon: Dumbbell,
+  },
+  "now-playing": {
+    component: NowPlayingWidget,
+    title: "Now Playing",
+    defaultSize: { w: 3, h: 3 },
+    icon: Gamepad2,
+  },
+  "game-library": {
+    component: GameLibraryWidget,
+    title: "Game Library",
+    defaultSize: { w: 6, h: 4 },
+    icon: Library,
   },
 };
 

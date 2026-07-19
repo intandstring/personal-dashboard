@@ -1,0 +1,56 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "./client";
+import type { Game, GameRequest, GameStatus } from "./types/games";
+
+const GAMES_KEY = ["games"];
+
+export function useGames(status?: GameStatus) {
+  return useQuery({
+    queryKey: [...GAMES_KEY, status ?? "all"],
+    queryFn: () => api<Game[]>(`/api/games${status ? `?status=${status}` : ""}`),
+  });
+}
+
+function useInvalidateGames() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: GAMES_KEY });
+}
+
+export function useCreateGame() {
+  const invalidate = useInvalidateGames();
+  return useMutation({
+    mutationFn: (request: GameRequest) =>
+      api<Game>("/api/games", { method: "POST", body: JSON.stringify(request) }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateGame() {
+  const invalidate = useInvalidateGames();
+  return useMutation({
+    mutationFn: ({ id, request }: { id: number; request: GameRequest }) =>
+      api<Game>(`/api/games/${id}`, { method: "PUT", body: JSON.stringify(request) }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteGame() {
+  const invalidate = useInvalidateGames();
+  return useMutation({
+    mutationFn: (id: number) => api<void>(`/api/games/${id}`, { method: "DELETE" }),
+    onSuccess: invalidate,
+  });
+}
+
+export function gameToRequest(game: Game): GameRequest {
+  return {
+    title: game.title,
+    platform: game.platform,
+    status: game.status,
+    rating: game.rating,
+    hoursPlayed: game.hoursPlayed,
+    startedAt: game.startedAt,
+    finishedAt: game.finishedAt,
+    notes: game.notes,
+  };
+}
