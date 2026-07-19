@@ -8,7 +8,7 @@ import {
   useGames,
   useUpdateGame,
 } from "@/api/games";
-import type { Game, GameRequest, GameStatus } from "@/api/types/games";
+import type { Game, GameRequest, GameStatus, GameStatusValue } from "@/api/types/games";
 import type { LookupValue } from "@/api/types/lookup";
 import { defaultCode } from "@/api/types/lookup";
 import { lookupIcon } from "./lookupIcons";
@@ -45,6 +45,20 @@ const STATUS_BADGE: Record<string, string> = {
 
 const statusBadge = (code: string) => STATUS_BADGE[code] ?? "bg-muted text-muted-foreground";
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * Formats an ISO date without going through Date: these are plain calendar
+ * dates, and parsing them as UTC midnight shows the previous day west of GMT.
+ * The year is dropped for the current year to keep the column narrow.
+ */
+function formatDate(iso: string) {
+  const [year, month, day] = iso.split("-").map(Number);
+  const thisYear = new Date().getFullYear();
+  return `${day} ${MONTHS[month - 1]}${year === thisYear ? "" : ` ${year}`}`;
+}
+
 export function GameLibraryWidget() {
   const [filter, setFilter] = useState<Filter>("ALL");
   const [dialogGame, setDialogGame] = useState<Game | null | "new">(null);
@@ -79,6 +93,7 @@ export function GameLibraryWidget() {
               <th className="py-1.5 pr-2 font-medium">Title</th>
               <th className="py-1.5 pr-2 font-medium">Platform</th>
               <th className="py-1.5 pr-2 font-medium">Status</th>
+              <th className="py-1.5 pr-2 font-medium">Date</th>
               <th className="py-1.5 pr-2 font-medium">Hours</th>
               <th className="py-1.5 pr-2 font-medium">Rating</th>
               <th className="py-1.5 font-medium"></th>
@@ -101,6 +116,9 @@ export function GameLibraryWidget() {
                 <td className="py-1.5 pr-2">
                   <Badge className={statusBadge(game.status)}>{statusLabel(game.status)}</Badge>
                 </td>
+                <td className="py-1.5 pr-2 whitespace-nowrap text-muted-foreground">
+                  <GameDate game={game} statuses={statuses} />
+                </td>
                 <td className="py-1.5 pr-2">{game.hoursPlayed}</td>
                 <td className="py-1.5 pr-2">{game.rating ?? "—"}</td>
                 <td className="py-1.5 text-right">
@@ -117,7 +135,7 @@ export function GameLibraryWidget() {
             ))}
             {(games ?? []).length === 0 && (
               <tr>
-                <td colSpan={6} className="py-4 text-center text-muted-foreground">
+                <td colSpan={7} className="py-4 text-center text-muted-foreground">
                   No games here yet.
                 </td>
               </tr>
@@ -128,6 +146,27 @@ export function GameLibraryWidget() {
       <GameDialog game={dialogGame} onClose={() => setDialogGame(null)} />
     </div>
   );
+}
+
+/**
+ * The most recent milestone: how the game ended if it has, otherwise when it
+ * started. The end date is labelled by its status ("Finished 19 Jul 2026",
+ * "Dropped 1 Jul 2026") since the same column means different things per row.
+ */
+function GameDate({ game, statuses }: { game: Game; statuses?: GameStatusValue[] }) {
+  const endDateLabel = (statuses ?? []).find((s) => s.code === game.status)?.endDateLabel;
+
+  if (game.endedAt && endDateLabel) {
+    return (
+      <span className="text-foreground">
+        {endDateLabel} {formatDate(game.endedAt)}
+      </span>
+    );
+  }
+  if (game.startedAt) {
+    return <span>Started {formatDate(game.startedAt)}</span>;
+  }
+  return <>—</>;
 }
 
 function PlatformLabel({ platform, code }: { platform?: LookupValue; code: string }) {
