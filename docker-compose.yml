@@ -1,6 +1,9 @@
 services:
   postgres:
     image: postgres:16
+    # Comes back up whenever Docker Desktop starts, so the dashboard is just
+    # there at localhost:8080. A manual stop stays stopped until you start it.
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_NAME}
       POSTGRES_USER: ${DB_USER}
@@ -17,6 +20,7 @@ services:
 
   app:
     build: .
+    restart: unless-stopped
     environment:
       DB_NAME: ${DB_NAME}
       DB_USER: ${DB_USER}

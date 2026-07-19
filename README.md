@@ -17,6 +17,12 @@ docker compose up --build
 
 Open http://localhost:8080 — the Spring container serves both the UI and the API.
 
+### Day-to-day: no terminal needed
+
+Both services use `restart: unless-stopped`, so once the stack has been created the dashboard comes back on its own whenever Docker Desktop starts — just open http://localhost:8080. If you ever stop it by hand it stays stopped; press ▶ on the **personal-dashboard** stack in Docker Desktop's Containers list to bring it back (that respects the Postgres healthcheck, so `app` waits for the database).
+
+The play button does **not** rebuild the image. After changing code, run `docker compose up --build` once to pick it up.
+
 ### Data durability
 
 Postgres data lives in the **external** volume `personal-dashboard-pgdata` (create it once with `docker volume create personal-dashboard-pgdata` on a new machine). Because it's external, `docker compose down -v` will **not** delete it — data survives restarts, rebuilds, and accidental `-v`.
