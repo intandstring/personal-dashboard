@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -49,6 +50,18 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleBadInput(Exception ex) {
         return ErrorResponse.of(400, "Bad Request", "Malformed request");
+    }
+
+    /**
+     * A URL that matches no controller and no static file. Routine in normal
+     * use — a browser tab left open across a rebuild asks for the previous
+     * bundle's hashed filenames — so it is a plain 404, not a logged failure.
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorResponse handleNoResource(NoResourceFoundException ex) {
+        log.debug("No resource for {}", ex.getResourcePath());
+        return ErrorResponse.of(404, "Not Found", "No resource for " + ex.getResourcePath());
     }
 
     @ExceptionHandler(Exception.class)
