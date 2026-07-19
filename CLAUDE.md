@@ -11,7 +11,7 @@ A modular personal dashboard built in phases (see the implementation plan): Spri
 - **Backend:** Java 21, Spring Boot 4.x, Spring Data JPA, Spring Web MVC, Maven (wrapper: `./mvnw`). Note the Boot 4 modular naming: `spring-boot-starter-webmvc`, `spring-boot-starter-flyway`, per-module test starters (`spring-boot-starter-webmvc-test`), and `@WebMvcTest` lives in `org.springframework.boot.webmvc.test.autoconfigure`.
 - **Database:** PostgreSQL 16; **all** schema changes go through Flyway — never modify schema outside Flyway
 - **Frontend:** React 18 + TypeScript + Vite, TanStack Query, Tailwind CSS, shadcn/ui, react-grid-layout, FullCalendar (React), Recharts
-- **Infra:** Docker Compose (`postgres` + `app`); multi-stage Dockerfile builds the frontend and copies `dist/` into Spring's static resources
+- **Infra:** Docker Compose (`postgres` + `app`); multi-stage Dockerfile builds the frontend and copies `dist/` into Spring's static resources. Postgres data is in the **external** volume `personal-dashboard-pgdata` (immune to `docker compose down -v`; created once via `docker volume create`). The only way to lose data is deliberately: `docker volume rm personal-dashboard-pgdata`.
 - **API style:** REST, JSON, DTOs separate from entities
 
 ## Commands
@@ -19,6 +19,7 @@ A modular personal dashboard built in phases (see the implementation plan): Spri
 - **Backend (from `backend/`):** `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` — run locally against Postgres; `./mvnw test` — run tests; `./mvnw test -Dtest=ClassName` — single test class
 - **Frontend (from `frontend/`):** `npm run dev` — Vite dev server on :5173 with `/api` proxy to :8080; `npm run build` — production build; `npm run lint`
 - **Full stack:** `docker compose up --build` — postgres + app; app serves the React bundle and the API. DB credentials come from `.env` (never committed).
+- **Backups:** `scripts/backup.sh` (pg_dump to `backups/`, gitignored) and `scripts/restore.sh <dump>` (destructive, prompts first) — see `scripts/README.md`.
 
 ## Architecture principles
 

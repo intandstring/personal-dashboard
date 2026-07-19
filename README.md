@@ -19,9 +19,11 @@ Open http://localhost:8080 — the Spring container serves both the UI and the A
 
 ### Data durability
 
-Postgres data lives in the **external** volume `personal-dashboard-pgdata` (create it once with `docker volume create personal-dashboard-pgdata` on a new machine). Because it's external, `docker compose down -v` will **not** delete it — data survives restarts, rebuilds, and accidental `-v`. To truly wipe it: `docker volume rm personal-dashboard-pgdata` while the stack is down.
+Postgres data lives in the **external** volume `personal-dashboard-pgdata` (create it once with `docker volume create personal-dashboard-pgdata` on a new machine). Because it's external, `docker compose down -v` will **not** delete it — data survives restarts, rebuilds, and accidental `-v`.
 
-Backups:
+**The only way to lose data now is deliberately**: `docker volume rm personal-dashboard-pgdata` while the stack is down (or a disk failure — which is what backups are for).
+
+Backups (see [scripts/README.md](scripts/README.md)):
 
 ```sh
 scripts/backup.sh                                # writes backups/dashboard-<timestamp>.dump
@@ -71,6 +73,7 @@ frontend/
   src/widgets/       one file per widget + widgetRegistry.ts
   src/components/    dashboard shell (WidgetChrome, AddWidgetPicker, ThemeToggle, ui/)
   src/pages/         DashboardPage (react-grid-layout, debounced layout persistence)
+scripts/             database backup/restore (see scripts/README.md)
 ```
 
 Principles: feature modules are isolated (`core` is the only shared package); all schema changes go through Flyway (`V<n>__<module>_<desc>.sql`, never edit an applied migration); DTOs at the API boundary only; every endpoint has a mirrored TypeScript type and query hook.
