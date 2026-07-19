@@ -7,6 +7,7 @@ import {
 import { ThemeProvider } from "next-themes";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { DashboardPage } from "@/pages/DashboardPage";
 
 const queryClient = new QueryClient({
@@ -28,7 +29,9 @@ function App() {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
       <QueryClientProvider client={queryClient}>
-        <DashboardPage />
+        <TooltipProvider delay={300}>
+          <DashboardPage />
+        </TooltipProvider>
         <Toaster />
       </QueryClientProvider>
     </ThemeProvider>

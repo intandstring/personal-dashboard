@@ -34,6 +34,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const TYPE_ICONS: Record<string, LucideIcon> = {
   run: Footprints,
@@ -143,10 +144,17 @@ export function FitnessCalendarWidget() {
     };
     const Icon = typeIcon(type);
     return (
-      <span className="inline-flex items-center gap-1 px-1" title={arg.event.title}>
-        <Icon className="size-3.5 shrink-0" />
-        <span>{durationMinutes}m</span>
-      </span>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <span className="inline-flex items-center gap-1 px-1">
+              <Icon className="size-3.5 shrink-0" />
+              <span>{durationMinutes}m</span>
+            </span>
+          }
+        />
+        <TooltipContent className="capitalize">{arg.event.title}</TooltipContent>
+      </Tooltip>
     );
   };
 
@@ -244,18 +252,23 @@ function WorkoutDialog({ dialog, onClose }: { dialog: DialogState; onClose: () =
               {WORKOUT_TYPES.map((t) => {
                 const Icon = typeIcon(t);
                 return (
-                  <Button
-                    key={t}
-                    type="button"
-                    variant={type === t ? "default" : "outline"}
-                    size="icon"
-                    title={t}
-                    aria-label={t}
-                    aria-pressed={type === t}
-                    onClick={() => setType(t)}
-                  >
-                    <Icon className="size-4" />
-                  </Button>
+                  <Tooltip key={t}>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          type="button"
+                          variant={type === t ? "default" : "outline"}
+                          size="icon"
+                          aria-label={t}
+                          aria-pressed={type === t}
+                          onClick={() => setType(t)}
+                        >
+                          <Icon className="size-4" />
+                        </Button>
+                      }
+                    />
+                    <TooltipContent className="capitalize">{t}</TooltipContent>
+                  </Tooltip>
                 );
               })}
             </div>
