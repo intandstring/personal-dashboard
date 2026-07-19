@@ -5,6 +5,7 @@ import {
   Gamepad2,
   LineChart,
   Library,
+  NotebookPen,
   Sparkles,
   Target,
   TrendingUp,
@@ -15,6 +16,7 @@ import { GameLibraryWidget } from "./GameLibraryWidget";
 import { GoalDetailWidget } from "./GoalDetailWidget";
 import { GoalsWidget } from "./GoalsWidget";
 import { HelloWidget } from "./HelloWidget";
+import { JournalWidget } from "./JournalWidget";
 import { NowPlayingWidget } from "./NowPlayingWidget";
 
 export interface WidgetDefinition {
@@ -65,6 +67,12 @@ export const widgetRegistry: Record<string, WidgetDefinition> = {
     title: "Goals",
     defaultSize: { w: 4, h: 4 },
     icon: Target,
+  },
+  journal: {
+    component: JournalWidget,
+    title: "Journal",
+    defaultSize: { w: 4, h: 5 },
+    icon: NotebookPen,
   },
   "goal-detail": {
     component: GoalDetailWidget,
