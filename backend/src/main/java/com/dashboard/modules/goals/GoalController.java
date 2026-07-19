@@ -1,5 +1,6 @@
 package com.dashboard.modules.goals;
 
+import com.dashboard.core.lookup.LookupDto;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -21,6 +22,11 @@ public class GoalController {
 
     public GoalController(GoalService goalService) {
         this.goalService = goalService;
+    }
+
+    @GetMapping("/statuses")
+    public List<LookupDto> statuses() {
+        return goalService.listStatuses();
     }
 
     @GetMapping

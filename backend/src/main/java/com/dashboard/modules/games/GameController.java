@@ -1,5 +1,6 @@
 package com.dashboard.modules.games;
 
+import com.dashboard.core.lookup.LookupDto;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -25,8 +26,18 @@ public class GameController {
     }
 
     @GetMapping
-    public List<GameDto> list(@RequestParam(required = false) GameStatus status) {
+    public List<GameDto> list(@RequestParam(required = false) String status) {
         return gameService.list(status);
+    }
+
+    @GetMapping("/platforms")
+    public List<LookupDto> platforms() {
+        return gameService.listPlatforms();
+    }
+
+    @GetMapping("/statuses")
+    public List<LookupDto> statuses() {
+        return gameService.listStatuses();
     }
 
     @PostMapping

@@ -1,8 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 import type { Workout, WorkoutRequest } from "./types/fitness";
+import type { WorkoutTypeValue } from "./types/lookup";
 
 const WORKOUTS_KEY = ["workouts"];
+
+/** Allowed workout types, owned by the workout_type table. */
+export function useWorkoutTypes() {
+  return useQuery({
+    queryKey: ["workout-types"],
+    queryFn: () => api<WorkoutTypeValue[]>("/api/fitness/workout-types"),
+    staleTime: Infinity,
+  });
+}
 
 export function useWorkouts(from: string | null, to: string | null) {
   return useQuery({

@@ -1,14 +1,17 @@
 import { useState } from "react";
 import { Pencil, Plus } from "lucide-react";
-import { useCreateGame, useDeleteGame, useGames, useUpdateGame } from "@/api/games";
-import type { Game, GamePlatform, GameRequest, GameStatus } from "@/api/types/games";
 import {
-  GAME_PLATFORMS,
-  GAME_PLATFORM_LABELS,
-  GAME_STATUSES,
-  GAME_STATUS_LABELS,
-} from "@/api/types/games";
-import { platformIcon } from "./gamePlatformIcons";
+  useCreateGame,
+  useDeleteGame,
+  useGamePlatforms,
+  useGameStatuses,
+  useGames,
+  useUpdateGame,
+} from "@/api/games";
+import type { Game, GameRequest, GameStatus } from "@/api/types/games";
+import type { LookupValue } from "@/api/types/lookup";
+import { defaultCode } from "@/api/types/lookup";
+import { lookupIcon } from "./lookupIcons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,17 +34,25 @@ import { Textarea } from "@/components/ui/textarea";
 
 type Filter = GameStatus | "ALL";
 
-const STATUS_BADGE: Record<GameStatus, string> = {
+// Kept in code rather than the lookup table: Tailwind only emits classes it can
+// see in source, so class names stored in the database would be purged.
+const STATUS_BADGE: Record<string, string> = {
   PLAYING: "bg-green-500/15 text-green-700 dark:text-green-400",
   FINISHED: "bg-blue-500/15 text-blue-700 dark:text-blue-400",
   BACKLOG: "bg-muted text-muted-foreground",
   DROPPED: "bg-red-500/15 text-red-700 dark:text-red-400",
 };
 
+const statusBadge = (code: string) => STATUS_BADGE[code] ?? "bg-muted text-muted-foreground";
+
 export function GameLibraryWidget() {
   const [filter, setFilter] = useState<Filter>("ALL");
   const [dialogGame, setDialogGame] = useState<Game | null | "new">(null);
   const { data: games } = useGames(filter === "ALL" ? undefined : filter);
+  const { data: statuses } = useGameStatuses();
+  const { data: platforms } = useGamePlatforms();
+  const statusLabel = (code: string) =>
+    (statuses ?? []).find((s) => s.code === code)?.label ?? code;
 
   return (
     <div className="flex h-full flex-col gap-2">
@@ -49,9 +60,9 @@ export function GameLibraryWidget() {
         <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)}>
           <TabsList>
             <TabsTrigger value="ALL">All</TabsTrigger>
-            {GAME_STATUSES.map((s) => (
-              <TabsTrigger key={s} value={s}>
-                {GAME_STATUS_LABELS[s]}
+            {(statuses ?? []).map((s) => (
+              <TabsTrigger key={s.code} value={s.code}>
+                {s.label}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -78,12 +89,17 @@ export function GameLibraryWidget() {
               <tr key={game.id} className="border-t">
                 <td className="max-w-40 truncate py-1.5 pr-2 font-medium">{game.title}</td>
                 <td className="py-1.5 pr-2 text-muted-foreground">
-                  {game.platform ? <PlatformLabel platform={game.platform} /> : "—"}
+                  {game.platform ? (
+                    <PlatformLabel
+                      platform={(platforms ?? []).find((p) => p.code === game.platform)}
+                      code={game.platform}
+                    />
+                  ) : (
+                    "—"
+                  )}
                 </td>
                 <td className="py-1.5 pr-2">
-                  <Badge className={STATUS_BADGE[game.status]}>
-                    {GAME_STATUS_LABELS[game.status]}
-                  </Badge>
+                  <Badge className={statusBadge(game.status)}>{statusLabel(game.status)}</Badge>
                 </td>
                 <td className="py-1.5 pr-2">{game.hoursPlayed}</td>
                 <td className="py-1.5 pr-2">{game.rating ?? "—"}</td>
@@ -114,12 +130,12 @@ export function GameLibraryWidget() {
   );
 }
 
-function PlatformLabel({ platform }: { platform: GamePlatform }) {
-  const Icon = platformIcon(platform);
+function PlatformLabel({ platform, code }: { platform?: LookupValue; code: string }) {
+  const Icon = lookupIcon(platform?.icon);
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
       <Icon className="size-4 shrink-0" />
-      {GAME_PLATFORM_LABELS[platform]}
+      {platform?.label ?? code}
     </span>
   );
 }
@@ -132,12 +148,16 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
   const updateGame = useUpdateGame();
   const deleteGame = useDeleteGame();
 
+  const { data: platforms } = useGamePlatforms();
+  const { data: statuses } = useGameStatuses();
+  const defaultStatus = defaultCode(statuses);
+
   const editing = game !== null && game !== "new" ? game : null;
   const open = game !== null;
 
   const [title, setTitle] = useState("");
-  const [platform, setPlatform] = useState<GamePlatform | "">("");
-  const [status, setStatus] = useState<GameStatus>("BACKLOG");
+  const [platform, setPlatform] = useState("");
+  const [status, setStatus] = useState<GameStatus>("");
   const [rating, setRating] = useState("");
   const [hours, setHours] = useState("0");
   const [startedAt, setStartedAt] = useState("");
@@ -145,13 +165,13 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
   const [notes, setNotes] = useState("");
   const [lastKey, setLastKey] = useState("");
 
-  const key = `${open}-${editing?.id ?? "new"}`;
+  // Status list arrives asynchronously, so key on it too.
+  const key = `${open}-${editing?.id ?? "new"}-${defaultStatus}`;
   if (open && key !== lastKey) {
     setLastKey(key);
     setTitle(editing?.title ?? "");
     setPlatform(editing?.platform ?? "");
-
-    setStatus(editing?.status ?? "BACKLOG");
+    setStatus(editing?.status ?? defaultStatus);
     setRating(editing?.rating != null ? String(editing.rating) : "");
     setHours(String(editing?.hoursPlayed ?? 0));
     setStartedAt(editing?.startedAt ?? "");
@@ -196,20 +216,23 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
               <Label htmlFor="game-platform">Platform</Label>
               <Select
                 value={platform}
-                onValueChange={(value) => setPlatform((value ?? "") as GamePlatform | "")}
+                onValueChange={(value) => setPlatform(value ?? "")}
               >
                 <SelectTrigger id="game-platform" className="w-full">
                   {platform ? (
-                    <PlatformLabel platform={platform} />
+                    <PlatformLabel
+                      platform={(platforms ?? []).find((p) => p.code === platform)}
+                      code={platform}
+                    />
                   ) : (
                     <span className="text-muted-foreground">None</span>
                   )}
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="">None</SelectItem>
-                  {GAME_PLATFORMS.map((p) => (
-                    <SelectItem key={p} value={p}>
-                      <PlatformLabel platform={p} />
+                  {(platforms ?? []).map((p) => (
+                    <SelectItem key={p.code} value={p.code}>
+                      <PlatformLabel platform={p} code={p.code} />
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -223,9 +246,9 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
                 value={status}
                 onChange={(e) => setStatus(e.target.value as GameStatus)}
               >
-                {GAME_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {GAME_STATUS_LABELS[s]}
+                {(statuses ?? []).map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.label}
                   </option>
                 ))}
               </select>

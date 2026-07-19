@@ -27,7 +27,7 @@ class GoalControllerTest {
     private GoalService goalService;
 
     private final GoalDto sample = new GoalDto(
-            1L, "Read 24 books", null, 24, 7, "books", null, GoalStatus.ACTIVE);
+            1L, "Read 24 books", null, 24, 7, "books", null, "ACTIVE");
 
     @Test
     void listReturnsGoals() throws Exception {

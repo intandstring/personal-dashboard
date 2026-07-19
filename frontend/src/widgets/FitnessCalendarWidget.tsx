@@ -5,15 +5,17 @@ import interactionPlugin from "@fullcalendar/interaction";
 import type { DateClickArg } from "@fullcalendar/interaction";
 import type { DatesSetArg, EventClickArg, EventContentArg } from "@fullcalendar/core";
 import { Flame } from "lucide-react";
-import { typeIcon } from "./fitnessTypeIcons";
+import { lookupIcon } from "./lookupIcons";
 import {
   useCreateWorkout,
   useDeleteWorkout,
   useUpdateWorkout,
   useWorkouts,
+  useWorkoutTypes,
 } from "@/api/fitness";
 import type { Workout, WorkoutRequest } from "@/api/types/fitness";
-import { WORKOUT_AMOUNT_UNITS, WORKOUT_TYPES, type WorkoutType } from "@/api/types/fitness";
+import type { WorkoutTypeValue } from "@/api/types/lookup";
+import { defaultCode } from "@/api/types/lookup";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -73,6 +75,11 @@ export function FitnessCalendarWidget() {
   const [dialog, setDialog] = useState<DialogState>(CLOSED);
 
   const { data: workouts } = useWorkouts(range?.from ?? null, range?.to ?? null);
+  const { data: types } = useWorkoutTypes();
+  const typeByCode = useMemo(
+    () => new Map((types ?? []).map((t) => [t.code, t])),
+    [types],
+  );
 
   // Wider window for the stats strip (streak needs history beyond the visible month).
   const statsFrom = useMemo(() => {
@@ -92,18 +99,19 @@ export function FitnessCalendarWidget() {
   const events = useMemo(
     () =>
       (workouts ?? []).map((w) => {
-        const unit = WORKOUT_AMOUNT_UNITS[w.type as WorkoutType];
+        const type = typeByCode.get(w.type);
+        const unit = type?.amountUnit;
         const amountPart =
           w.amount != null ? ` · ${w.amount.toLocaleString()}${unit ? ` ${unit}` : ""}` : "";
         return {
           id: String(w.id),
-          title: `${w.type} · ${w.durationMinutes}m${amountPart}`,
+          title: `${type?.label ?? w.type} · ${w.durationMinutes}m${amountPart}`,
           start: w.date,
           allDay: true,
-          extendedProps: { type: w.type, durationMinutes: w.durationMinutes },
+          extendedProps: { icon: type?.icon, durationMinutes: w.durationMinutes },
         };
       }),
-    [workouts],
+    [workouts, typeByCode],
   );
 
   const onDatesSet = (arg: DatesSetArg) => {
@@ -120,11 +128,11 @@ export function FitnessCalendarWidget() {
   // Icon + duration on the chip; the full "type · duration" stays in the
   // event title for tooltips and screen readers.
   const renderEvent = (arg: EventContentArg) => {
-    const { type, durationMinutes } = arg.event.extendedProps as {
-      type: string;
+    const { icon, durationMinutes } = arg.event.extendedProps as {
+      icon?: string;
       durationMinutes: number;
     };
-    const Icon = typeIcon(type);
+    const Icon = lookupIcon(icon);
     return (
       <Tooltip>
         <TooltipTrigger
@@ -135,7 +143,7 @@ export function FitnessCalendarWidget() {
             </span>
           }
         />
-        <TooltipContent className="capitalize">{arg.event.title}</TooltipContent>
+        <TooltipContent>{arg.event.title}</TooltipContent>
       </Tooltip>
     );
   };
@@ -178,26 +186,30 @@ function WorkoutDialog({ dialog, onClose }: { dialog: DialogState; onClose: () =
   const updateWorkout = useUpdateWorkout();
   const deleteWorkout = useDeleteWorkout();
 
+  const { data: types } = useWorkoutTypes();
+  const defaultType = defaultCode(types);
+
   const editing = dialog.workout;
   const [date, setDate] = useState("");
-  const [type, setType] = useState<string>(WORKOUT_TYPES[0]);
+  const [type, setType] = useState("");
   const [duration, setDuration] = useState("30");
   const [amount, setAmount] = useState("");
   const [notes, setNotes] = useState("");
   const [lastKey, setLastKey] = useState("");
 
   // Re-seed form state each time the dialog opens for a different target.
-  const key = `${dialog.open}-${editing?.id ?? "new"}-${dialog.date}`;
+  // The type list arrives asynchronously, so key on it too.
+  const key = `${dialog.open}-${editing?.id ?? "new"}-${dialog.date}-${defaultType}`;
   if (dialog.open && key !== lastKey) {
     setLastKey(key);
     setDate(editing?.date ?? dialog.date);
-    setType(editing?.type ?? WORKOUT_TYPES[0]);
+    setType(editing?.type ?? defaultType);
     setDuration(String(editing?.durationMinutes ?? 30));
     setAmount(editing?.amount != null ? String(editing.amount) : "");
     setNotes(editing?.notes ?? "");
   }
 
-  const amountUnit = WORKOUT_AMOUNT_UNITS[type as WorkoutType];
+  const amountUnit = (types ?? []).find((t) => t.code === type)?.amountUnit;
 
   const save = () => {
     const request: WorkoutRequest = {
@@ -236,25 +248,25 @@ function WorkoutDialog({ dialog, onClose }: { dialog: DialogState; onClose: () =
           <div className="grid gap-2">
             <Label>Type</Label>
             <div className="flex flex-wrap gap-1.5">
-              {WORKOUT_TYPES.map((t) => {
-                const Icon = typeIcon(t);
+              {(types ?? []).map((t: WorkoutTypeValue) => {
+                const Icon = lookupIcon(t.icon);
                 return (
-                  <Tooltip key={t}>
+                  <Tooltip key={t.code}>
                     <TooltipTrigger
                       render={
                         <Button
                           type="button"
-                          variant={type === t ? "default" : "outline"}
+                          variant={type === t.code ? "default" : "outline"}
                           size="icon"
-                          aria-label={t}
-                          aria-pressed={type === t}
-                          onClick={() => setType(t)}
+                          aria-label={t.label}
+                          aria-pressed={type === t.code}
+                          onClick={() => setType(t.code)}
                         >
                           <Icon className="size-4" />
                         </Button>
                       }
                     />
-                    <TooltipContent className="capitalize">{t}</TooltipContent>
+                    <TooltipContent>{t.label}</TooltipContent>
                   </Tooltip>
                 );
               })}

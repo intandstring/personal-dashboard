@@ -10,7 +10,7 @@ public record GoalDto(
         double currentValue,
         String unit,
         LocalDate deadline,
-        GoalStatus status) {
+        String status) {
 
     static GoalDto from(Goal goal) {
         return new GoalDto(

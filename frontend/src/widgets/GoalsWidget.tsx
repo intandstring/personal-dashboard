@@ -3,12 +3,13 @@ import { Pencil, Plus, TrendingUp } from "lucide-react";
 import {
   useCreateGoal,
   useDeleteGoal,
+  useGoalStatuses,
   useGoals,
   useLogGoalProgress,
   useUpdateGoal,
 } from "@/api/goals";
+import { defaultCode } from "@/api/types/lookup";
 import type { Goal, GoalRequest, GoalStatus } from "@/api/types/goals";
-import { GOAL_STATUSES } from "@/api/types/goals";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -99,6 +100,8 @@ function GoalDialog({ goal, onClose }: { goal: Goal | null | "new"; onClose: () 
   const createGoal = useCreateGoal();
   const updateGoal = useUpdateGoal();
   const deleteGoal = useDeleteGoal();
+  const { data: statuses } = useGoalStatuses();
+  const defaultStatus = defaultCode(statuses);
 
   const editing = goal !== null && goal !== "new" ? goal : null;
   const open = goal !== null;
@@ -109,10 +112,11 @@ function GoalDialog({ goal, onClose }: { goal: Goal | null | "new"; onClose: () 
   const [current, setCurrent] = useState("0");
   const [unit, setUnit] = useState("");
   const [deadline, setDeadline] = useState("");
-  const [status, setStatus] = useState<GoalStatus>("ACTIVE");
+  const [status, setStatus] = useState<GoalStatus>("");
   const [lastKey, setLastKey] = useState("");
 
-  const key = `${open}-${editing?.id ?? "new"}`;
+  // Status list arrives asynchronously, so key on it too.
+  const key = `${open}-${editing?.id ?? "new"}-${defaultStatus}`;
   if (open && key !== lastKey) {
     setLastKey(key);
     setTitle(editing?.title ?? "");
@@ -121,7 +125,7 @@ function GoalDialog({ goal, onClose }: { goal: Goal | null | "new"; onClose: () 
     setCurrent(String(editing?.currentValue ?? 0));
     setUnit(editing?.unit ?? "");
     setDeadline(editing?.deadline ?? "");
-    setStatus(editing?.status ?? "ACTIVE");
+    setStatus(editing?.status ?? defaultStatus);
   }
 
   const save = () => {
@@ -213,9 +217,9 @@ function GoalDialog({ goal, onClose }: { goal: Goal | null | "new"; onClose: () 
                 value={status}
                 onChange={(e) => setStatus(e.target.value as GoalStatus)}
               >
-                {GOAL_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s.charAt(0) + s.slice(1).toLowerCase()}
+                {(statuses ?? []).map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.label}
                   </option>
                 ))}
               </select>

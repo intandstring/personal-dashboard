@@ -1,8 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 import type { Goal, GoalProgress, GoalProgressRequest, GoalRequest } from "./types/goals";
+import type { LookupValue } from "./types/lookup";
 
 const GOALS_KEY = ["goals"];
+
+/** Allowed statuses, owned by the goal_status table. */
+export function useGoalStatuses() {
+  return useQuery({
+    queryKey: ["goal-statuses"],
+    queryFn: () => api<LookupValue[]>("/api/goals/statuses"),
+    staleTime: Infinity,
+  });
+}
 
 export function useGoals() {
   return useQuery({

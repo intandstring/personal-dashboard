@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.dashboard.core.error.BadRequestException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,11 +26,11 @@ class GameControllerTest {
     private GameService gameService;
 
     private final GameDto sample = new GameDto(
-            1L, "Hades II", GamePlatform.PC, GameStatus.PLAYING, null, 12.5, null, null, null);
+            1L, "Hades II", "PC", "PLAYING", null, 12.5, null, null, null);
 
     @Test
     void listFiltersByStatus() throws Exception {
-        when(gameService.list(GameStatus.PLAYING)).thenReturn(List.of(sample));
+        when(gameService.list("PLAYING")).thenReturn(List.of(sample));
 
         mockMvc.perform(get("/api/games?status=PLAYING"))
                 .andExpect(status().isOk())
@@ -39,8 +40,12 @@ class GameControllerTest {
 
     @Test
     void listRejectsUnknownStatus() throws Exception {
+        when(gameService.list("NOPE"))
+                .thenThrow(new BadRequestException("Unknown game status 'NOPE'"));
+
         mockMvc.perform(get("/api/games?status=NOPE"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Unknown game status 'NOPE'"));
     }
 
     @Test
@@ -68,11 +73,15 @@ class GameControllerTest {
 
     @Test
     void createRejectsUnknownPlatform() throws Exception {
+        when(gameService.create(any()))
+                .thenThrow(new BadRequestException("Unknown game platform 'DREAMCAST'"));
+
         mockMvc.perform(post("/api/games")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Some Game\",\"platform\":\"DREAMCAST\","
                                 + "\"status\":\"BACKLOG\",\"hoursPlayed\":0}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Unknown game platform 'DREAMCAST'"));
     }
 
     @Test

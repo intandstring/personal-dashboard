@@ -1,14 +1,21 @@
 package com.dashboard.modules.games;
 
-/**
- * Stored by name in the existing {@code game.platform} varchar column, the same
- * way {@link GameStatus} is. Adding a platform means adding a constant here and
- * a matching label/icon in the frontend's games types.
- */
-public enum GamePlatform {
-    SWITCH_2,
-    PC,
-    PS5,
-    XBOX,
-    QUEST_3
+import com.dashboard.core.lookup.LookupEntry;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "game_platform")
+public class GamePlatform extends LookupEntry {
+
+    @Column(nullable = false, length = 64)
+    private String icon;
+
+    protected GamePlatform() {
+    }
+
+    public String getIcon() {
+        return icon;
+    }
 }

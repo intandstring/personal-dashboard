@@ -5,8 +5,8 @@ import java.time.LocalDate;
 public record GameDto(
         Long id,
         String title,
-        GamePlatform platform,
-        GameStatus status,
+        String platform,
+        String status,
         Integer rating,
         double hoursPlayed,
         LocalDate startedAt,

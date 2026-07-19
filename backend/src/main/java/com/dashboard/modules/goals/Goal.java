@@ -2,8 +2,6 @@ package com.dashboard.modules.goals;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -35,15 +33,15 @@ public class Goal {
 
     private LocalDate deadline;
 
-    @Enumerated(EnumType.STRING)
+    // Code validated against the goal_status lookup table.
     @Column(nullable = false, length = 16)
-    private GoalStatus status;
+    private String status;
 
     protected Goal() {
     }
 
     public Goal(String title, String description, double targetValue, double currentValue,
-                String unit, LocalDate deadline, GoalStatus status) {
+                String unit, LocalDate deadline, String status) {
         this.title = title;
         this.description = description;
         this.targetValue = targetValue;
@@ -54,7 +52,7 @@ public class Goal {
     }
 
     public void update(String title, String description, double targetValue, double currentValue,
-                       String unit, LocalDate deadline, GoalStatus status) {
+                       String unit, LocalDate deadline, String status) {
         this.title = title;
         this.description = description;
         this.targetValue = targetValue;
@@ -96,7 +94,7 @@ public class Goal {
         return deadline;
     }
 
-    public GoalStatus getStatus() {
+    public String getStatus() {
         return status;
     }
 }

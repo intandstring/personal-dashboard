@@ -8,9 +8,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { useWorkouts } from "@/api/fitness";
-import { WORKOUT_AMOUNT_UNITS, WORKOUT_TYPES, type WorkoutType } from "@/api/types/fitness";
-import { typeIcon } from "./fitnessTypeIcons";
+import { useWorkouts, useWorkoutTypes } from "@/api/fitness";
+import { defaultCode } from "@/api/types/lookup";
+import { lookupIcon } from "./lookupIcons";
 
 const RANGE_DAYS = 56; // last 8 weeks
 
@@ -29,6 +29,7 @@ export function FitnessTrendWidget() {
     return [isoDate(start), isoDate(end)];
   }, []);
   const { data: workouts } = useWorkouts(from, to);
+  const { data: types } = useWorkoutTypes();
 
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -37,15 +38,16 @@ export function FitnessTrendWidget() {
     if (selected) return selected;
     const counts = new Map<string, number>();
     for (const w of workouts ?? []) counts.set(w.type, (counts.get(w.type) ?? 0) + 1);
-    let best: string = WORKOUT_TYPES[0];
+    let best = defaultCode(types);
     let bestCount = 0;
     for (const [t, c] of counts) {
       if (c > bestCount) [best, bestCount] = [t, c];
     }
     return best;
-  }, [selected, workouts]);
+  }, [selected, workouts, types]);
 
-  const unit = WORKOUT_AMOUNT_UNITS[type as WorkoutType];
+  const typeValue = (types ?? []).find((t) => t.code === type);
+  const unit = typeValue?.amountUnit;
   const ofType = useMemo(
     () => (workouts ?? []).filter((w) => w.type === type),
     [workouts, type],
@@ -70,7 +72,7 @@ export function FitnessTrendWidget() {
     [ofType, useAmount],
   );
 
-  const Icon = typeIcon(type);
+  const Icon = lookupIcon(typeValue?.icon);
 
   return (
     <div className="flex h-full flex-col gap-2">
@@ -78,13 +80,13 @@ export function FitnessTrendWidget() {
         <Icon className="size-4 text-muted-foreground" />
         <select
           aria-label="Exercise type"
-          className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm capitalize outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           value={type}
           onChange={(e) => setSelected(e.target.value)}
         >
-          {WORKOUT_TYPES.map((t) => (
-            <option key={t} value={t} className="capitalize">
-              {t}
+          {(types ?? []).map((t) => (
+            <option key={t.code} value={t.code}>
+              {t.label}
             </option>
           ))}
         </select>
@@ -95,7 +97,8 @@ export function FitnessTrendWidget() {
       <div className="min-h-0 flex-1">
         {chartData.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No {type} workouts {useAmount ? "with an amount " : ""}in the last 8 weeks —
+            No {typeValue?.label ?? type} workouts {useAmount ? "with an amount " : ""}in the
+            last 8 weeks —
             log some from the calendar.
           </p>
         ) : (
@@ -104,7 +107,7 @@ export function FitnessTrendWidget() {
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
               <XAxis dataKey="date" fontSize={11} tickLine={false} />
               <YAxis fontSize={11} tickLine={false} width={45} />
-              <Tooltip formatter={(value) => [`${Number(value).toLocaleString()} ${metricLabel}`, type]} />
+              <Tooltip formatter={(value) => [`${Number(value).toLocaleString()} ${metricLabel}`, typeValue?.label ?? type]} />
               <Line
                 type="monotone"
                 dataKey="value"

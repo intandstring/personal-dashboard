@@ -5,7 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface GameRepository extends JpaRepository<Game, Long> {
 
-    List<Game> findByStatusOrderByTitleAsc(GameStatus status);
+    List<Game> findByStatusOrderByTitleAsc(String status);
 
     List<Game> findAllByOrderByTitleAsc();
 }

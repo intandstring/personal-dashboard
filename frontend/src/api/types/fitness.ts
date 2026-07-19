@@ -2,6 +2,7 @@
 export interface Workout {
   id: number;
   date: string; // ISO yyyy-MM-dd
+  /** Code from the workout_type lookup table; see useWorkoutTypes(). */
   type: string;
   durationMinutes: number;
   amount: number | null;
@@ -16,24 +17,3 @@ export interface WorkoutRequest {
   amount?: number | null;
   notes?: string | null;
 }
-
-export const WORKOUT_TYPES = [
-  "run",
-  "walk",
-  "lift",
-  "bike",
-  "swim",
-  "yoga",
-  "climb",
-  "other",
-] as const;
-
-export type WorkoutType = (typeof WORKOUT_TYPES)[number];
-
-/** Unit of the optional `amount` field, per type. Types without a unit log duration only. */
-export const WORKOUT_AMOUNT_UNITS: Partial<Record<WorkoutType, string>> = {
-  walk: "steps",
-  run: "km",
-  bike: "km",
-  swim: "m",
-};

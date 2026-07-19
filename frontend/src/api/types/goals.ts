@@ -1,5 +1,6 @@
-// Mirrors backend com.dashboard.modules.goals DTOs
-export type GoalStatus = "ACTIVE" | "COMPLETED" | "ARCHIVED";
+// Mirrors backend com.dashboard.modules.goals DTOs.
+// Status codes live in the goal_status table; fetch them with useGoalStatuses().
+export type GoalStatus = string;
 
 export interface Goal {
   id: number;
@@ -35,4 +36,5 @@ export interface GoalProgressRequest {
   note?: string | null;
 }
 
-export const GOAL_STATUSES: GoalStatus[] = ["ACTIVE", "COMPLETED", "ARCHIVED"];
+/** Goals in this status are what the Goals widget lists by default. */
+export const STATUS_ACTIVE = "ACTIVE";

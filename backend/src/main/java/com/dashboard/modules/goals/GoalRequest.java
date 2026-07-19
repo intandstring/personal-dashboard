@@ -14,5 +14,5 @@ public record GoalRequest(
         @PositiveOrZero double currentValue,
         @Size(max = 32) String unit,
         LocalDate deadline,
-        @NotNull GoalStatus status) {
+        @NotBlank @Size(max = 16) String status) {
 }

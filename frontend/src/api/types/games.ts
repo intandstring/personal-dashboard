@@ -1,12 +1,12 @@
-// Mirrors backend com.dashboard.modules.games DTOs
-export type GameStatus = "PLAYING" | "FINISHED" | "BACKLOG" | "DROPPED";
-
-export type GamePlatform = "SWITCH_2" | "PC" | "PS5" | "XBOX" | "QUEST_3";
+// Mirrors backend com.dashboard.modules.games DTOs.
+// Platform and status codes live in the game_platform / game_status tables;
+// fetch them with useGamePlatforms() / useGameStatuses().
+export type GameStatus = string;
 
 export interface Game {
   id: number;
   title: string;
-  platform: GamePlatform | null;
+  platform: string | null;
   status: GameStatus;
   rating: number | null;
   hoursPlayed: number;
@@ -17,7 +17,7 @@ export interface Game {
 
 export interface GameRequest {
   title: string;
-  platform?: GamePlatform | null;
+  platform?: string | null;
   status: GameStatus;
   rating?: number | null;
   hoursPlayed: number;
@@ -26,22 +26,5 @@ export interface GameRequest {
   notes?: string | null;
 }
 
-export const GAME_STATUSES: GameStatus[] = ["PLAYING", "FINISHED", "BACKLOG", "DROPPED"];
-
-export const GAME_STATUS_LABELS: Record<GameStatus, string> = {
-  PLAYING: "Playing",
-  FINISHED: "Finished",
-  BACKLOG: "Backlog",
-  DROPPED: "Dropped",
-};
-
-/** Mirrors backend GamePlatform; keep both lists in step when adding one. */
-export const GAME_PLATFORMS: GamePlatform[] = ["SWITCH_2", "PC", "PS5", "XBOX", "QUEST_3"];
-
-export const GAME_PLATFORM_LABELS: Record<GamePlatform, string> = {
-  SWITCH_2: "Switch 2",
-  PC: "PC",
-  PS5: "PS5",
-  XBOX: "Xbox",
-  QUEST_3: "Quest 3",
-};
+/** Games in this status are what the Now Playing widget lists. */
+export const STATUS_PLAYING = "PLAYING";

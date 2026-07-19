@@ -2,8 +2,6 @@ package com.dashboard.modules.games;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -21,13 +19,12 @@ public class Game {
     @Column(nullable = false, length = 200)
     private String title;
 
-    @Enumerated(EnumType.STRING)
-    @Column(length = 64)
-    private GamePlatform platform;
+    // Codes validated against the game_platform / game_status lookup tables.
+    @Column(length = 32)
+    private String platform;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    private GameStatus status;
+    private String status;
 
     private Integer rating;
 
@@ -46,7 +43,7 @@ public class Game {
     protected Game() {
     }
 
-    public Game(String title, GamePlatform platform, GameStatus status, Integer rating,
+    public Game(String title, String platform, String status, Integer rating,
                 double hoursPlayed, LocalDate startedAt, LocalDate finishedAt, String notes) {
         this.title = title;
         this.platform = platform;
@@ -58,7 +55,7 @@ public class Game {
         this.notes = notes;
     }
 
-    public void update(String title, GamePlatform platform, GameStatus status, Integer rating,
+    public void update(String title, String platform, String status, Integer rating,
                        double hoursPlayed, LocalDate startedAt, LocalDate finishedAt, String notes) {
         this.title = title;
         this.platform = platform;
@@ -78,11 +75,11 @@ public class Game {
         return title;
     }
 
-    public GamePlatform getPlatform() {
+    public String getPlatform() {
         return platform;
     }
 
-    public GameStatus getStatus() {
+    public String getStatus() {
         return status;
     }
 

@@ -62,7 +62,7 @@ cd frontend && npm run build       # typecheck + production build
 ```
 backend/
   src/main/java/com/dashboard/
-    core/            shared: layout API, error handling
+    core/            shared: layout API, error handling, lookup-table support
     modules/
       fitness/       workout entity/service/controller  (/api/fitness/workouts)
       games/         game tracking                      (/api/games)
@@ -77,5 +77,7 @@ scripts/             database backup/restore (see scripts/README.md)
 ```
 
 Principles: feature modules are isolated (`core` is the only shared package); all schema changes go through Flyway (`V<n>__<module>_<desc>.sql`, never edit an applied migration); DTOs at the API boundary only; every endpoint has a mirrored TypeScript type and query hook.
+
+**Dropdown values live in the database.** Workout types, game platforms, and the game/goal statuses are lookup tables (`workout_type`, `game_platform`, `game_status`, `goal_status`) holding the code, display label, sort order, default flag, and icon name. Domain tables reference them by foreign key, the API rejects unknown codes with a 400, and the UI builds every dropdown from `/api/…` rather than a hardcoded list — so adding an option is an `INSERT` in a new migration, with no Java or TypeScript to touch.
 
 **Adding a widget:** see [ADDING_A_WIDGET.md](ADDING_A_WIDGET.md) — one backend package, one migration, one component, one registry entry.
