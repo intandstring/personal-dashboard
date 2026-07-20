@@ -11,6 +11,7 @@ import {
 import { useWorkouts, useWorkoutTypes } from "@/api/fitness";
 import { defaultCode } from "@/api/types/lookup";
 import { lookupIcon } from "./lookupIcons";
+import { tooltipTheme } from "./chartTheme";
 
 // `label` names the option; `phrase` is how it reads mid-sentence, where
 // "the last 1 year" would grate.
@@ -124,7 +125,6 @@ export function FitnessTrendWidget() {
             </option>
           ))}
         </select>
-        <span className="text-xs text-muted-foreground">{metricLabel}</span>
       </div>
       <div className="min-h-0 flex-1">
         {chartData.length === 0 ? (
@@ -146,7 +146,13 @@ export function FitnessTrendWidget() {
                 minTickGap={24}
               />
               <YAxis fontSize={11} tickLine={false} width={45} />
-              <Tooltip formatter={(value) => [`${Number(value).toLocaleString()} ${metricLabel}`, typeValue?.label ?? type]} />
+              <Tooltip
+                {...tooltipTheme}
+                formatter={(value) => [
+                  `${Number(value).toLocaleString()} ${metricLabel}`,
+                  typeValue?.label ?? type,
+                ]}
+              />
               <Line
                 type="monotone"
                 dataKey="value"

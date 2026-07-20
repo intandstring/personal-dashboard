@@ -9,6 +9,7 @@ import {
   YAxis,
 } from "recharts";
 import { useGoalProgress, useGoals } from "@/api/goals";
+import { tooltipTheme } from "./chartTheme";
 
 export function GoalDetailWidget() {
   const { data: goals } = useGoals();
@@ -67,6 +68,7 @@ export function GoalDetailWidget() {
                 domain={[0, goal ? Math.max(goal.targetValue, ...chartData.map((d) => d.value)) : "auto"]}
               />
               <Tooltip
+                {...tooltipTheme}
                 formatter={(value) => [
                   `${value}${goal?.unit ? ` ${goal.unit}` : ""}`,
                   "value",
