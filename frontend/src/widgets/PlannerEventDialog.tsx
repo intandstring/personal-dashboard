@@ -33,6 +33,23 @@ export function hhmm(time?: string | null): string {
   return time ? time.slice(0, 5) : "";
 }
 
+/**
+ * Times are plain text inputs in 24-hour form, not `type="time"`: the native
+ * picker follows the OS clock format, and its AM/PM produced events like
+ * "14:30 → 01:30" that were valid to the machine and nonsense to the user.
+ */
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** "930" → "09:30", "1430" → "14:30"; anything else is returned as typed. */
+function normalizeTime(raw: string): string {
+  const digits = raw.replace(/[^\d]/g, "");
+  if (/^\d{3,4}$/.test(digits)) {
+    const padded = digits.padStart(4, "0");
+    return `${padded.slice(0, 2)}:${padded.slice(2)}`;
+  }
+  return raw.trim();
+}
+
 /** "9:00 – 10:30", "9:00", or "" for all-day. */
 export function timeRange(event: PlannerEvent): string {
   if (!event.startTime) return "";
@@ -76,8 +93,19 @@ export function PlannerEventDialog({
     setNotes(editing?.notes ?? "");
   }
 
-  const endWithoutStart = end !== "" && start === "";
-  const endNotAfterStart = start !== "" && end !== "" && end <= start;
+  const startInvalid = start !== "" && !TIME_RE.test(start);
+  const endInvalid = end !== "" && !TIME_RE.test(end);
+  const bothValid = !startInvalid && !endInvalid;
+  const endWithoutStart = bothValid && end !== "" && start === "";
+  // "HH:mm" strings compare correctly as text once both are valid.
+  const endNotAfterStart = bothValid && start !== "" && end !== "" && end <= start;
+  const timeProblem = startInvalid || endInvalid
+    ? "Times are 24-hour, like 14:30."
+    : endWithoutStart
+      ? "An end time needs a start time."
+      : endNotAfterStart
+        ? "End time must be after the start time."
+        : null;
 
   const save = () => {
     const request: PlannerEventRequest = {
@@ -150,34 +178,36 @@ export function PlannerEventDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-2">
               <Label htmlFor="event-start">
-                Start<span className="font-normal text-muted-foreground"> — optional</span>
+                Start<span className="font-normal text-muted-foreground"> — optional, 24h</span>
               </Label>
               <Input
                 id="event-start"
-                type="time"
+                inputMode="numeric"
+                placeholder="14:30"
+                maxLength={5}
                 value={start}
+                aria-invalid={startInvalid || undefined}
                 onChange={(e) => setStart(e.target.value)}
+                onBlur={() => setStart(normalizeTime(start))}
               />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="event-end">
-                End<span className="font-normal text-muted-foreground"> — optional</span>
+                End<span className="font-normal text-muted-foreground"> — optional, 24h</span>
               </Label>
               <Input
                 id="event-end"
-                type="time"
+                inputMode="numeric"
+                placeholder="16:00"
+                maxLength={5}
                 value={end}
+                aria-invalid={endInvalid || undefined}
                 onChange={(e) => setEnd(e.target.value)}
+                onBlur={() => setEnd(normalizeTime(end))}
               />
             </div>
           </div>
-          {(endWithoutStart || endNotAfterStart) && (
-            <p className="text-xs text-destructive">
-              {endWithoutStart
-                ? "An end time needs a start time."
-                : "End time must be after the start time."}
-            </p>
-          )}
+          {timeProblem && <p className="text-xs text-destructive">{timeProblem}</p>}
           <div className="grid gap-2">
             <Label htmlFor="event-notes">Notes</Label>
             <Textarea
@@ -200,9 +230,7 @@ export function PlannerEventDialog({
           </Button>
           <Button
             onClick={save}
-            disabled={
-              !title.trim() || !date || !category || endWithoutStart || endNotAfterStart
-            }
+            disabled={!title.trim() || !date || !category || timeProblem !== null}
           >
             Save
           </Button>

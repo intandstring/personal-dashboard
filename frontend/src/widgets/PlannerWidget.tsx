@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
-import type { DateClickArg } from "@fullcalendar/interaction";
 import type {
   DatesSetArg,
   EventClickArg,
@@ -10,7 +9,7 @@ import type {
   EventDropArg,
 } from "@fullcalendar/core";
 import { usePlannerCategories, usePlannerEvents, useUpdatePlannerEvent } from "@/api/planner";
-import { paletteColor } from "@/lib/palette";
+import { paletteColor, paletteInk } from "@/lib/palette";
 import {
   PLANNER_DIALOG_CLOSED,
   PlannerEventDialog,
@@ -50,6 +49,7 @@ export function PlannerWidget() {
         allDay: !e.startTime,
         extendedProps: {
           color: paletteColor(catByCode.get(e.category)?.color),
+          ink: paletteInk(catByCode.get(e.category)?.color),
           time: timeRange(e),
           categoryLabel: catByCode.get(e.category)?.label ?? e.category,
         },
@@ -62,10 +62,6 @@ export function PlannerWidget() {
       from: isoDate(arg.start),
       to: isoDate(new Date(arg.end.getTime() - 86400000)),
     });
-  };
-
-  const onDateClick = (arg: DateClickArg) => {
-    setDialog({ open: true, event: null, date: arg.dateStr });
   };
 
   const onEventClick = (arg: EventClickArg) => {
@@ -96,10 +92,13 @@ export function PlannerWidget() {
     );
   };
 
-  // Dot + time + title is what a month cell fits; the tooltip carries the rest.
+  // The chip is a solid fill of its category color (per-slot ink keeps the
+  // text readable); time + title is what a month cell fits, the tooltip
+  // carries the rest.
   const renderEvent = (arg: EventContentArg) => {
-    const { color, time, categoryLabel } = arg.event.extendedProps as {
+    const { color, ink, time, categoryLabel } = arg.event.extendedProps as {
       color: string;
+      ink: string;
       time: string;
       categoryLabel: string;
     };
@@ -107,14 +106,12 @@ export function PlannerWidget() {
       <Tooltip>
         <TooltipTrigger
           render={
-            <span className="flex min-w-0 items-center gap-1 px-0.5 text-[11px] leading-tight">
-              <span
-                className="size-2 shrink-0 rounded-full"
-                style={{ background: color }}
-                aria-hidden
-              />
-              {time && <span className="shrink-0 text-muted-foreground">{time.split(" ")[0]}</span>}
-              <span className="truncate">{arg.event.title}</span>
+            <span
+              className="flex w-full min-w-0 items-center gap-1 rounded-[4px] px-1 py-px text-[11px] leading-tight"
+              style={{ background: color, color: ink }}
+            >
+              {time && <span className="shrink-0">{time.split(" ")[0]}</span>}
+              <span className="truncate font-medium">{arg.event.title}</span>
             </span>
           }
         />
@@ -133,7 +130,13 @@ export function PlannerWidget() {
           plugins={[dayGridPlugin, interactionPlugin]}
           initialView="dayGridMonth"
           height="100%"
-          headerToolbar={{ left: "prev,next today", center: "title", right: "" }}
+          customButtons={{
+            newEvent: {
+              text: "+ New event",
+              click: () => setDialog({ open: true, event: null, date: isoDate(new Date()) }),
+            },
+          }}
+          headerToolbar={{ left: "prev,next today", center: "title", right: "newEvent" }}
           events={calendarEvents}
           dayMaxEvents={true}
           moreLinkClick="popover"
@@ -148,7 +151,6 @@ export function PlannerWidget() {
           eventDurationEditable={false}
           eventContent={renderEvent}
           datesSet={onDatesSet}
-          dateClick={onDateClick}
           eventClick={onEventClick}
           eventDrop={onEventDrop}
         />

@@ -128,11 +128,13 @@
     @apply font-sans;
     }
 }
-/* Budget pie palette — six categorical slots validated (scripts/validate_palette.js,
+/* Shared categorical palette — six slots validated (scripts/validate_palette.js,
    dataviz skill) for CVD separation and contrast against each theme's card surface.
-   The dark values are the same hues re-stepped for the dark surface, not a flip. */
+   The dark values are the same hues re-stepped for the dark surface, not a flip.
+   Light blue sits a step darker than the original (#2a78d6 → #2a70c8) so white
+   chip ink clears 4.5:1; the full set re-passed the validator at this value. */
 :root {
-  --palette-blue: #2a78d6;
+  --palette-blue: #2a70c8;
   --palette-green: #008300;
   --palette-magenta: #e87ba4;
   --palette-yellow: #eda100;
@@ -148,4 +150,28 @@
   --palette-aqua: #199e70;
   --palette-orange: #d95926;
   --palette-gray: oklch(0.556 0 0);
+}
+
+/* FullCalendar chrome follows the app theme — without this its popovers
+   ("+N more") and header fills stay stuck on the light defaults in dark mode. */
+.fc {
+  --fc-page-bg-color: var(--popover);
+  --fc-neutral-bg-color: var(--muted);
+  --fc-border-color: var(--border);
+}
+.fc .fc-popover {
+  color: var(--popover-foreground);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.25);
+}
+
+/* Ink for text on a filled palette chip. Only blue straddles the contrast
+   threshold between themes (light #2a78d6 wants white ink at ~4.9:1, dark
+   #3987e5 wants near-black at ~5.2:1); every other slot passes with one ink. */
+:root {
+  --palette-blue-ink: #ffffff;
+}
+.dark {
+  --palette-blue-ink: #111111;
 }

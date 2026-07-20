@@ -21,3 +21,22 @@ export const NEUTRAL = "var(--palette-gray)";
 export function paletteColor(slot?: string | null): string {
   return (slot && PALETTE[slot]) || NEUTRAL;
 }
+
+/**
+ * Ink for text sitting ON a filled palette color (calendar chips), measured
+ * per slot against both themes' values. Green reads best with white; blue is
+ * the one slot whose ink must flip with the theme (see --palette-blue-ink);
+ * the rest pass with near-black on both.
+ */
+const PALETTE_INK: Record<string, string> = {
+  blue: "var(--palette-blue-ink)",
+  green: "#ffffff",
+  magenta: "#111111",
+  yellow: "#111111",
+  aqua: "#111111",
+  orange: "#111111",
+};
+
+export function paletteInk(slot?: string | null): string {
+  return (slot && PALETTE_INK[slot]) || "#111111";
+}
