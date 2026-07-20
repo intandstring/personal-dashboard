@@ -65,9 +65,22 @@ function formatDate(iso: string) {
  * behaviour you want and the reason resizing never has to know which layout
  * is on screen — every handle lives in an `@xl`-only header and disappears
  * with it.
+ *
+ * Each divider sits on its column's *leading* edge, because that is the only
+ * boundary that moves. Title flexes, so growing a column pushes its left edge
+ * left while its right edge stays put — a trailing-edge handle sat frozen
+ * under the cursor while the column slid the other way.
  */
 const RESIZABLE = ["platform", "status", "date", "hours", "rating"] as const;
 type ResizableColumn = (typeof RESIZABLE)[number];
+
+const COLUMN_LABELS: Record<ResizableColumn, string> = {
+  platform: "Platform",
+  status: "Status",
+  date: "Date",
+  hours: "Hours",
+  rating: "Rating",
+};
 
 /**
  * These sum to 348px, plus 36 for the edit button. The seven-column layout
@@ -84,6 +97,10 @@ const DEFAULT_WIDTHS: Record<ResizableColumn, number> = {
 };
 
 const MIN_WIDTH = 40;
+/** The fixed actions column (`w-9`). */
+const ACTIONS_WIDTH = 36;
+/** Title never gives up its last readable sliver, whatever the drag says. */
+const TITLE_MIN_WIDTH = 120;
 const STORAGE_KEY = "game-library-column-widths";
 
 type ColumnWidths = Record<ResizableColumn, number>;
@@ -115,35 +132,73 @@ export function GameLibraryWidget() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(widths));
   }, [widths]);
 
-  const resize = (column: ResizableColumn) => (event: React.PointerEvent) => {
+  // The column whose divider is mid-drag; its grip stays lit while the
+  // pointer wanders, since :hover cannot survive a captured drag.
+  const [activeHandle, setActiveHandle] = useState<ResizableColumn | null>(null);
+
+  /** The divider stops where Title would drop below its floor. */
+  const maxWidthFor = (column: ResizableColumn, table: Element | null, w: ColumnWidths) => {
+    if (!table) return Number.POSITIVE_INFINITY;
+    const others = RESIZABLE.reduce((sum, c) => (c === column ? sum : sum + w[c]), 0);
+    return Math.max(MIN_WIDTH, table.clientWidth - others - ACTIONS_WIDTH - TITLE_MIN_WIDTH);
+  };
+
+  const resize = (column: ResizableColumn) => (event: React.PointerEvent<HTMLElement>) => {
     event.preventDefault();
+    const handle = event.currentTarget;
     const startX = event.clientX;
     const startWidth = widths[column];
+    const maxWidth = maxWidthFor(column, handle.closest("table"), widths);
 
+    // Capture keeps the drag alive past the window edge; the listeners live
+    // on window regardless, so a refused capture changes nothing.
+    try {
+      handle.setPointerCapture(event.pointerId);
+    } catch {
+      // no live pointer to capture (e.g. synthetic events)
+    }
+    setActiveHandle(column);
+    // Dragging over text would otherwise select it the whole way.
+    document.body.style.userSelect = "none";
+
+    // The divider rides the column's leading edge, so dragging left grows it —
+    // and the divider tracks the cursor exactly.
     const onMove = (e: PointerEvent) =>
       setWidths((w) => ({
         ...w,
-        [column]: Math.max(MIN_WIDTH, startWidth + e.clientX - startX),
+        [column]: Math.min(maxWidth, Math.max(MIN_WIDTH, startWidth - (e.clientX - startX))),
       }));
-    const onUp = () => {
+    const onUp = (e: PointerEvent) => {
+      try {
+        handle.releasePointerCapture(e.pointerId);
+      } catch {
+        // capture was never taken
+      }
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
       document.body.style.userSelect = "";
+      setActiveHandle(null);
     };
-
-    // Dragging over text would otherwise select it the whole way.
-    document.body.style.userSelect = "none";
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
   };
 
   const nudge = (column: ResizableColumn) => (event: React.KeyboardEvent) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const table = event.currentTarget.closest("table");
     const step = event.shiftKey ? 16 : 4;
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-      event.preventDefault();
-      const delta = event.key === "ArrowLeft" ? -step : step;
-      setWidths((w) => ({ ...w, [column]: Math.max(MIN_WIDTH, w[column] + delta) }));
-    }
+    // Arrows move the divider, matching the drag: left grows the column.
+    const delta = event.key === "ArrowLeft" ? step : -step;
+    setWidths((w) => ({
+      ...w,
+      [column]: Math.min(
+        maxWidthFor(column, table, w),
+        Math.max(MIN_WIDTH, w[column] + delta),
+      ),
+    }));
   };
 
   const resetColumn = (column: ResizableColumn) =>
@@ -185,47 +240,20 @@ export function GameLibraryWidget() {
           <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground">
             <tr>
               <th className="py-1.5 pr-2 font-medium">Title</th>
-              <ResizableHeader
-                label="Platform"
-                width={widths.platform}
-                className="hidden @xl:table-cell"
-                onResize={resize("platform")}
-                onKeyDown={nudge("platform")}
-                onReset={() => resetColumn("platform")}
-              />
-              {/* Status survives into the compact view, so it keeps its width
-                  there too — the handle is what hides, not the column. */}
-              <ResizableHeader
-                label="Status"
-                width={widths.status}
-                onResize={resize("status")}
-                onKeyDown={nudge("status")}
-                onReset={() => resetColumn("status")}
-              />
-              <ResizableHeader
-                label="Date"
-                width={widths.date}
-                className="hidden @xl:table-cell"
-                onResize={resize("date")}
-                onKeyDown={nudge("date")}
-                onReset={() => resetColumn("date")}
-              />
-              <ResizableHeader
-                label="Hours"
-                width={widths.hours}
-                className="hidden @xl:table-cell"
-                onResize={resize("hours")}
-                onKeyDown={nudge("hours")}
-                onReset={() => resetColumn("hours")}
-              />
-              <ResizableHeader
-                label="Rating"
-                width={widths.rating}
-                className="hidden @xl:table-cell"
-                onResize={resize("rating")}
-                onKeyDown={nudge("rating")}
-                onReset={() => resetColumn("rating")}
-              />
+              {RESIZABLE.map((column) => (
+                <ResizableHeader
+                  key={column}
+                  label={COLUMN_LABELS[column]}
+                  width={widths[column]}
+                  // Status survives into the compact view, so it keeps its
+                  // width there too — the grip is what hides, not the column.
+                  className={column === "status" ? "" : "hidden @xl:table-cell"}
+                  active={activeHandle === column}
+                  onResize={resize(column)}
+                  onKeyDown={nudge(column)}
+                  onReset={() => resetColumn(column)}
+                />
+              ))}
               <th className="w-9 py-1.5 font-medium" aria-label="Actions"></th>
             </tr>
           </thead>
@@ -291,30 +319,36 @@ interface ResizableHeaderProps {
   label: string;
   width: number;
   className?: string;
-  onResize: (event: React.PointerEvent) => void;
+  /** True while this column's divider is mid-drag; keeps the grip lit. */
+  active: boolean;
+  onResize: (event: React.PointerEvent<HTMLElement>) => void;
   onKeyDown: (event: React.KeyboardEvent) => void;
   onReset: () => void;
 }
 
 /**
- * A header cell with a drag handle on its trailing edge. The handle is a
- * focusable separator, so the column can also be sized with the arrow keys
- * (shift for bigger steps) and reset with a double-click.
+ * A header cell whose leading edge is a draggable divider, marked by an
+ * always-visible grip pill — it brightens on hover or focus and stretches to
+ * full height while dragging. The divider is a focusable separator, so arrow
+ * keys move it too (shift for bigger steps) and double-click resets the
+ * column.
+ *
+ * The label truncates in an inner span: `truncate` on the th itself would
+ * clip an absolutely-positioned child hanging past the edge — which is
+ * exactly where the grip lives.
  */
 function ResizableHeader({
   label,
   width,
   className = "",
+  active,
   onResize,
   onKeyDown,
   onReset,
 }: ResizableHeaderProps) {
   return (
-    <th
-      style={{ width }}
-      className={`relative truncate py-1.5 pr-2 font-medium ${className}`}
-    >
-      {label}
+    <th style={{ width }} className={`relative py-1.5 pr-2 font-medium ${className}`}>
+      <span className="block truncate">{label}</span>
       <span
         role="separator"
         aria-orientation="vertical"
@@ -323,11 +357,18 @@ function ResizableHeader({
         onPointerDown={onResize}
         onKeyDown={onKeyDown}
         onDoubleClick={onReset}
-        title={`Drag to resize · double-click to reset`}
-        // Sits half over the gap so it is grabbable without stealing clicks
-        // from the header text.
-        className="absolute top-0 -right-0.5 hidden h-full w-1.5 cursor-col-resize rounded-full hover:bg-border focus-visible:bg-ring focus-visible:outline-none @xl:block"
-      />
+        title="Drag to resize · double-click to reset"
+        // Straddles the boundary: a 12px hit area centred on the cell edge.
+        className="group/grip absolute inset-y-0 -left-1.5 hidden w-3 cursor-col-resize touch-none select-none items-center justify-center focus-visible:outline-none @xl:flex"
+      >
+        <span
+          className={`w-[3px] rounded-full transition-all duration-150 ${
+            active
+              ? "h-full bg-primary"
+              : "h-3.5 bg-muted-foreground/40 group-hover/grip:h-5 group-hover/grip:bg-primary group-focus-visible/grip:h-5 group-focus-visible/grip:bg-primary"
+          }`}
+        />
+      </span>
     </th>
   );
 }
