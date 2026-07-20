@@ -9,10 +9,12 @@ import {
   Sparkles,
   Target,
   TrendingUp,
+  Wallet,
 } from "lucide-react";
 import { FitnessCalendarWidget } from "./FitnessCalendarWidget";
 import { FitnessTrendWidget } from "./FitnessTrendWidget";
 import { GameLibraryWidget } from "./GameLibraryWidget";
+import { BudgetWidget } from "./BudgetWidget";
 import { GoalDetailWidget } from "./GoalDetailWidget";
 import { GoalsWidget } from "./GoalsWidget";
 import { HelloWidget } from "./HelloWidget";
@@ -67,6 +69,12 @@ export const widgetRegistry: Record<string, WidgetDefinition> = {
     title: "Goals",
     defaultSize: { w: 4, h: 4 },
     icon: Target,
+  },
+  budget: {
+    component: BudgetWidget,
+    title: "Budget",
+    defaultSize: { w: 4, h: 5 },
+    icon: Wallet,
   },
   journal: {
     component: JournalWidget,

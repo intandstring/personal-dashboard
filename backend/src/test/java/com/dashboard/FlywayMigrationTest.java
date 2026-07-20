@@ -34,7 +34,7 @@ class FlywayMigrationTest {
 
         var result = flyway.migrate();
         assertThat(result.success).isTrue();
-        assertThat(result.migrationsExecuted).isEqualTo(7);
+        assertThat(result.migrationsExecuted).isEqualTo(8);
 
         try (Connection conn = DriverManager.getConnection(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
@@ -46,12 +46,13 @@ class FlywayMigrationTest {
             assertThat(tables).contains(
                     "dashboard_layout", "workout", "game", "goal", "goal_progress",
                     "workout_type", "game_platform", "game_status", "goal_status",
-                    "goal_subtask", "journal_entry");
+                    "goal_subtask", "journal_entry", "budget_category", "budget_entry");
 
             assertThat(count(conn, "workout_type")).isEqualTo(8);
             assertThat(count(conn, "game_platform")).isEqualTo(5);
             assertThat(count(conn, "game_status")).isEqualTo(4);
             assertThat(count(conn, "goal_status")).isEqualTo(3);
+            assertThat(count(conn, "budget_category")).isEqualTo(8);
 
             // Exactly the two "ended" statuses name an end date; the rest have none.
             assertThat(endDateLabels(conn)).containsExactlyInAnyOrderEntriesOf(Map.of(

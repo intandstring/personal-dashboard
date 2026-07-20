@@ -128,3 +128,24 @@
     @apply font-sans;
     }
 }
+/* Budget pie palette — six categorical slots validated (scripts/validate_palette.js,
+   dataviz skill) for CVD separation and contrast against each theme's card surface.
+   The dark values are the same hues re-stepped for the dark surface, not a flip. */
+:root {
+  --budget-blue: #2a78d6;
+  --budget-green: #008300;
+  --budget-magenta: #e87ba4;
+  --budget-yellow: #eda100;
+  --budget-aqua: #1baf7a;
+  --budget-orange: #eb6834;
+  --budget-gray: oklch(0.708 0 0);
+}
+.dark {
+  --budget-blue: #3987e5;
+  --budget-green: #008300;
+  --budget-magenta: #d55181;
+  --budget-yellow: #c98500;
+  --budget-aqua: #199e70;
+  --budget-orange: #d95926;
+  --budget-gray: oklch(0.556 0 0);
+}

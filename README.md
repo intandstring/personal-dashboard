@@ -1,6 +1,6 @@
 # Personal Dashboard
 
-A modular personal dashboard: draggable/resizable widgets for fitness (workout calendar), games (library + now playing), goals (progress bars, checklists + trend charts), and a Markdown journal. Layout and data persist in PostgreSQL.
+A modular personal dashboard: draggable/resizable widgets for fitness (workout calendar), games (library + now playing), goals (progress bars, checklists + trend charts), a Markdown journal, and a budget tracker (income/expense list + category pie). Layout and data persist in PostgreSQL.
 
 ## Stack
 
@@ -74,6 +74,7 @@ backend/
       games/         game tracking                      (/api/games)
       goals/         goals + progress log               (/api/goals)
       journal/       Markdown entries                   (/api/journal/entries)
+      budget/        income/expense tracking            (/api/budget)
   src/main/resources/db/migration/   Flyway: V1__core_init.sql, V2__fitness_init.sql, …
 frontend/
   src/api/           fetch client, TanStack Query hooks, types mirroring backend DTOs
@@ -90,6 +91,8 @@ Principles: feature modules are isolated (`core` is the only shared package); al
 **A game's end date follows its status.** `game_status.end_date_label` names the end date a status carries — "Finished" for FINISHED, "Dropped" for DROPPED — and is NULL for statuses that have none. The Add/Edit dialog shows the date field only when the selected status names one and labels it accordingly, and the API rejects an end date on any other status with a 400. Giving a new status an end date is an `UPDATE` on that column, not a code change.
 
 **Goals can hold a checklist.** Expand a goal to add steps (`goal_subtask`). Once a goal has at least one step its progress is *derived* — the share of steps ticked off, scaled to the goal's own target, so a 24-book goal with 2 of 3 steps done reads 16/24. Direct progress logging is refused with a 400 while steps exist (and the widget hides the button), which is what keeps the bar and the boxes from ever disagreeing. Delete every step and the goal goes back to manual tracking with its last value intact.
+
+**The budget is a month at a time.** Entries carry a category from the `budget_category` lookup, whose rows own the rules: `is_income` decides whether an amount adds or spends (amounts are always stored positive), and `color` names the pie's palette slot for that category — a CSS variable pair validated for colour-vision safety and contrast on both themes, so adding a category is an `INSERT` naming a free slot. The widget toggles between the entry list and an expenses-by-category donut; past six slices the tail folds into a neutral "Other".
 
 **The journal takes Markdown.** Entries are a stream of timestamped notes, newest first — write as many a day as you like. The body is stored exactly as typed and rendered on the client with `react-markdown` + GFM, so headings, lists, task boxes, tables, quotes, code and links all work. Raw HTML is deliberately *not* enabled: an entry can only ever produce the elements Markdown names, so pasting a `<script>` tag stores and displays it as text. `⌘↵` (`Ctrl+↵` off macOS) saves; deleting asks first, since entries are writing rather than data.
 
