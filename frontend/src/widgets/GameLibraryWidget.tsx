@@ -83,17 +83,17 @@ const COLUMN_LABELS: Record<ResizableColumn, string> = {
 };
 
 /**
- * These sum to 348px, plus 36 for the edit button. The seven-column layout
+ * These sum to 388px, plus 36 for the edit button. The seven-column layout
  * therefore starts at `@xl` (576px) rather than `@md`: fixed columns no longer
  * compress to their content the way auto layout did, so switching any earlier
  * left Title with ~70px and truncating every game.
  */
 const DEFAULT_WIDTHS: Record<ResizableColumn, number> = {
-  platform: 80,
-  status: 76,
-  date: 96,
-  hours: 48,
-  rating: 48,
+  platform: 88,
+  status: 84,
+  date: 104,
+  hours: 56,
+  rating: 56,
 };
 
 const MIN_WIDTH = 40;
@@ -269,8 +269,9 @@ export function GameLibraryWidget() {
                   </div>
                 </td>
                 {/* Cells clip rather than push back, so a column narrowed by
-                    the handle actually stays narrow. */}
-                <td className="hidden truncate py-1.5 pr-2 text-muted-foreground @xl:table-cell">
+                    the handle actually stays narrow. pl-2 mirrors the header,
+                    keeping content aligned and clear of the divider. */}
+                <td className="hidden truncate py-1.5 pr-2 pl-2 text-muted-foreground @xl:table-cell">
                   {game.platform ? (
                     <PlatformLabel
                       platform={(platforms ?? []).find((p) => p.code === game.platform)}
@@ -280,14 +281,14 @@ export function GameLibraryWidget() {
                     "—"
                   )}
                 </td>
-                <td className="truncate py-1.5 pr-2">
+                <td className="truncate py-1.5 pr-2 pl-2">
                   <Badge className={statusBadge(game.status)}>{statusLabel(game.status)}</Badge>
                 </td>
-                <td className="hidden truncate py-1.5 pr-2 whitespace-nowrap text-muted-foreground @xl:table-cell">
+                <td className="hidden truncate py-1.5 pr-2 pl-2 whitespace-nowrap text-muted-foreground @xl:table-cell">
                   <GameDate game={game} statuses={statuses} />
                 </td>
-                <td className="hidden truncate py-1.5 pr-2 @xl:table-cell">{game.hoursPlayed}</td>
-                <td className="hidden truncate py-1.5 pr-2 @xl:table-cell">{game.rating ?? "—"}</td>
+                <td className="hidden truncate py-1.5 pr-2 pl-2 @xl:table-cell">{game.hoursPlayed}</td>
+                <td className="hidden truncate py-1.5 pr-2 pl-2 @xl:table-cell">{game.rating ?? "—"}</td>
                 <td className="py-1.5 text-right">
                   <Button
                     variant="ghost"
@@ -347,7 +348,8 @@ function ResizableHeader({
   onReset,
 }: ResizableHeaderProps) {
   return (
-    <th style={{ width }} className={`relative py-1.5 pr-2 font-medium ${className}`}>
+    // pl-2 keeps the label clear of the grip pill straddling the leading edge.
+    <th style={{ width }} className={`relative py-1.5 pr-2 pl-2 font-medium ${className}`}>
       <span className="block truncate">{label}</span>
       <span
         role="separator"
