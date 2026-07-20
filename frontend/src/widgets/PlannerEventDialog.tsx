@@ -75,6 +75,7 @@ export function PlannerEventDialog({
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
   const [date, setDate] = useState("");
+  const [allDay, setAllDay] = useState(true);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [notes, setNotes] = useState("");
@@ -88,32 +89,44 @@ export function PlannerEventDialog({
     setTitle(editing?.title ?? "");
     setCategory(editing?.category ?? defaultCategory);
     setDate(editing?.date ?? dialog.date);
+    // No start time is what "all day" means in storage; new events default to it.
+    setAllDay(editing ? !editing.startTime : true);
     setStart(hhmm(editing?.startTime));
     setEnd(hhmm(editing?.endTime));
     setNotes(editing?.notes ?? "");
   }
 
-  const startInvalid = start !== "" && !TIME_RE.test(start);
-  const endInvalid = end !== "" && !TIME_RE.test(end);
+  const toggleAllDay = (checked: boolean) => {
+    setAllDay(checked);
+    if (checked) {
+      setStart("");
+      setEnd("");
+    }
+  };
+
+  // Time rules only apply to a timed event; all-day skips them entirely.
+  const startInvalid = !allDay && start !== "" && !TIME_RE.test(start);
+  const endInvalid = !allDay && end !== "" && !TIME_RE.test(end);
   const bothValid = !startInvalid && !endInvalid;
-  const endWithoutStart = bothValid && end !== "" && start === "";
   // "HH:mm" strings compare correctly as text once both are valid.
-  const endNotAfterStart = bothValid && start !== "" && end !== "" && end <= start;
-  const timeProblem = startInvalid || endInvalid
-    ? "Times are 24-hour, like 14:30."
-    : endWithoutStart
-      ? "An end time needs a start time."
+  const endNotAfterStart = !allDay && bothValid && start !== "" && end !== "" && end <= start;
+  const timeProblem = allDay
+    ? null
+    : startInvalid || endInvalid
+      ? "Times are 24-hour, like 14:30."
       : endNotAfterStart
         ? "End time must be after the start time."
         : null;
+  // A timed event must have a start; the empty field disables Save without nagging.
+  const startMissing = !allDay && start === "";
 
   const save = () => {
     const request: PlannerEventRequest = {
       title: title.trim(),
       category,
       date,
-      startTime: start || null,
-      endTime: end || null,
+      startTime: allDay ? null : start || null,
+      endTime: allDay ? null : end || null,
       notes: notes.trim() || null,
     };
     const action = editing
@@ -175,10 +188,19 @@ export function PlannerEventDialog({
               onChange={(e) => setDate(e.target.value)}
             />
           </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={allDay}
+              onChange={(e) => toggleAllDay(e.target.checked)}
+              className="size-4 accent-primary"
+            />
+            All day
+          </label>
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-2">
-              <Label htmlFor="event-start">
-                Start<span className="font-normal text-muted-foreground"> — optional, 24h</span>
+              <Label htmlFor="event-start" className={allDay ? "text-muted-foreground" : ""}>
+                Start<span className="font-normal text-muted-foreground"> — 24h</span>
               </Label>
               <Input
                 id="event-start"
@@ -186,14 +208,15 @@ export function PlannerEventDialog({
                 placeholder="14:30"
                 maxLength={5}
                 value={start}
+                disabled={allDay}
                 aria-invalid={startInvalid || undefined}
                 onChange={(e) => setStart(e.target.value)}
                 onBlur={() => setStart(normalizeTime(start))}
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="event-end">
-                End<span className="font-normal text-muted-foreground"> — optional, 24h</span>
+              <Label htmlFor="event-end" className={allDay ? "text-muted-foreground" : ""}>
+                End<span className="font-normal text-muted-foreground"> — optional</span>
               </Label>
               <Input
                 id="event-end"
@@ -201,6 +224,7 @@ export function PlannerEventDialog({
                 placeholder="16:00"
                 maxLength={5}
                 value={end}
+                disabled={allDay}
                 aria-invalid={endInvalid || undefined}
                 onChange={(e) => setEnd(e.target.value)}
                 onBlur={() => setEnd(normalizeTime(end))}
@@ -230,7 +254,9 @@ export function PlannerEventDialog({
           </Button>
           <Button
             onClick={save}
-            disabled={!title.trim() || !date || !category || timeProblem !== null}
+            disabled={
+              !title.trim() || !date || !category || timeProblem !== null || startMissing
+            }
           >
             Save
           </Button>
