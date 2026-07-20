@@ -1,6 +1,6 @@
 # Personal Dashboard
 
-A modular personal dashboard: draggable/resizable widgets for fitness (workout calendar), games (library + now playing), goals (progress bars, checklists + trend charts), a Markdown journal, a budget tracker (income/expense list + category pie), and a 3-day weather forecast. Layout and data persist in PostgreSQL.
+A modular personal dashboard: draggable/resizable widgets for fitness (workout calendar), games (library + now playing), goals (progress bars, checklists + trend charts), a Markdown journal, a budget tracker (income/expense list + category pie), a 3-day weather forecast, and a planner (month calendar + a "Today" schedule). Layout and data persist in PostgreSQL.
 
 ## Stack
 
@@ -78,6 +78,7 @@ backend/
       journal/       Markdown entries                   (/api/journal/entries)
       budget/        income/expense tracking            (/api/budget)
       weather/       Open-Meteo forecast proxy          (/api/weather)
+      planner/       events + today schedule            (/api/planner)
   src/main/resources/db/migration/   Flyway: V1__core_init.sql, V2__fitness_init.sql, …
 frontend/
   src/api/           fetch client, TanStack Query hooks, types mirroring backend DTOs
@@ -96,6 +97,8 @@ Principles: feature modules are isolated (`core` is the only shared package); al
 **Goals can hold a checklist.** Expand a goal to add steps (`goal_subtask`). Once a goal has at least one step its progress is *derived* — the share of steps ticked off, scaled to the goal's own target, so a 24-book goal with 2 of 3 steps done reads 16/24. Direct progress logging is refused with a 400 while steps exist (and the widget hides the button), which is what keeps the bar and the boxes from ever disagreeing. Delete every step and the goal goes back to manual tracking with its last value intact.
 
 **The budget is a month at a time.** Entries carry a category from the `budget_category` lookup, whose rows own the rules: `is_income` decides whether an amount adds or spends (amounts are always stored positive), and `color` names the pie's palette slot for that category — a CSS variable pair validated for colour-vision safety and contrast on both themes, so adding a category is an `INSERT` naming a free slot. The widget toggles between the entry list and an expenses-by-category donut; past six slices the tail folds into a neutral "Other".
+
+**Planning is two widgets over one module.** The Planner is a month calendar (FullCalendar, like fitness) where clicking a day adds an event and dragging a chip moves it; the Today widget is the same data filtered to today — all-day items pinned first, then timed rows around a "now" divider that dims what's already passed. Events are single-day with optional start/end times (no start = all-day; an end needs a start and must follow it, enforced in the service and by a DB check — no recurrence yet). Categories live in the `planner_category` lookup and own their color: a named slot in the shared `--palette-*` variable pairs (`src/lib/palette.ts`), the same validated set the budget pie uses — color follows the entity, and a new category is an `INSERT` naming a free slot.
 
 **External APIs go through the backend.** The weather widget shows a 3-day forecast (today + 2, °C) fed by [Open-Meteo](https://open-meteo.com), but the browser only ever calls `/api/weather/…` — the `weather` module proxies the upstream with Spring's `RestClient`, caches forecasts server-side for 15 minutes (every open browser shares one upstream call per city), and maps upstream failures to a 502 in the standard error JSON (`UpstreamException`). Open-Meteo needs no API key, but the pattern is what future integrations with secrets will copy. It is also the first module with **no database tables** — nothing to persist, so no Flyway migration. The chosen city is a per-browser preference in `localStorage`; pick it once via the widget's city search (Open-Meteo geocoding, also proxied).
 

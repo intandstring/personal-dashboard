@@ -1,0 +1,159 @@
+import { useMemo, useState } from "react";
+import FullCalendar from "@fullcalendar/react";
+import dayGridPlugin from "@fullcalendar/daygrid";
+import interactionPlugin from "@fullcalendar/interaction";
+import type { DateClickArg } from "@fullcalendar/interaction";
+import type {
+  DatesSetArg,
+  EventClickArg,
+  EventContentArg,
+  EventDropArg,
+} from "@fullcalendar/core";
+import { usePlannerCategories, usePlannerEvents, useUpdatePlannerEvent } from "@/api/planner";
+import { paletteColor } from "@/lib/palette";
+import {
+  PLANNER_DIALOG_CLOSED,
+  PlannerEventDialog,
+  timeRange,
+  type PlannerDialogState,
+} from "./PlannerEventDialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+
+function isoDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export function PlannerWidget() {
+  const [range, setRange] = useState<{ from: string; to: string } | null>(null);
+  const [dialog, setDialog] = useState<PlannerDialogState>(PLANNER_DIALOG_CLOSED);
+
+  const { data: events } = usePlannerEvents(range?.from ?? null, range?.to ?? null);
+  const { data: categories } = usePlannerCategories();
+  const updateEvent = useUpdatePlannerEvent();
+
+  const catByCode = useMemo(
+    () => new Map((categories ?? []).map((c) => [c.code, c])),
+    [categories],
+  );
+
+  const calendarEvents = useMemo(
+    () =>
+      (events ?? []).map((e) => ({
+        id: String(e.id),
+        title: e.title,
+        // A start time makes FullCalendar order the day's events; without one
+        // the event is all-day and sorts first.
+        start: e.startTime ? `${e.date}T${e.startTime}` : e.date,
+        allDay: !e.startTime,
+        extendedProps: {
+          color: paletteColor(catByCode.get(e.category)?.color),
+          time: timeRange(e),
+          categoryLabel: catByCode.get(e.category)?.label ?? e.category,
+        },
+      })),
+    [events, catByCode],
+  );
+
+  const onDatesSet = (arg: DatesSetArg) => {
+    setRange({
+      from: isoDate(arg.start),
+      to: isoDate(new Date(arg.end.getTime() - 86400000)),
+    });
+  };
+
+  const onDateClick = (arg: DateClickArg) => {
+    setDialog({ open: true, event: null, date: arg.dateStr });
+  };
+
+  const onEventClick = (arg: EventClickArg) => {
+    const event = (events ?? []).find((e) => String(e.id) === arg.event.id);
+    if (event) setDialog({ open: true, event, date: event.date });
+  };
+
+  // Dragging a chip to another day rewrites only the date; times ride along.
+  const onEventDrop = (arg: EventDropArg) => {
+    const event = (events ?? []).find((e) => String(e.id) === arg.event.id);
+    if (!event || !arg.event.start) {
+      arg.revert();
+      return;
+    }
+    updateEvent.mutate(
+      {
+        id: event.id,
+        request: {
+          title: event.title,
+          category: event.category,
+          date: isoDate(arg.event.start),
+          startTime: event.startTime ?? null,
+          endTime: event.endTime ?? null,
+          notes: event.notes ?? null,
+        },
+      },
+      { onError: () => arg.revert() },
+    );
+  };
+
+  // Dot + time + title is what a month cell fits; the tooltip carries the rest.
+  const renderEvent = (arg: EventContentArg) => {
+    const { color, time, categoryLabel } = arg.event.extendedProps as {
+      color: string;
+      time: string;
+      categoryLabel: string;
+    };
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <span className="flex min-w-0 items-center gap-1 px-0.5 text-[11px] leading-tight">
+              <span
+                className="size-2 shrink-0 rounded-full"
+                style={{ background: color }}
+                aria-hidden
+              />
+              {time && <span className="shrink-0 text-muted-foreground">{time.split(" ")[0]}</span>}
+              <span className="truncate">{arg.event.title}</span>
+            </span>
+          }
+        />
+        <TooltipContent>
+          {arg.event.title}
+          {time ? ` · ${time}` : ""} · {categoryLabel}
+        </TooltipContent>
+      </Tooltip>
+    );
+  };
+
+  return (
+    <div className="flex h-full flex-col text-sm">
+      <div className="min-h-0 flex-1">
+        <FullCalendar
+          plugins={[dayGridPlugin, interactionPlugin]}
+          initialView="dayGridMonth"
+          height="100%"
+          headerToolbar={{ left: "prev,next today", center: "title", right: "" }}
+          events={calendarEvents}
+          dayMaxEvents={true}
+          moreLinkClick="popover"
+          displayEventTime={false}
+          // The category dot carries the color; neutralize FullCalendar's
+          // default blue block styling so all-day and timed chips match.
+          eventBackgroundColor="transparent"
+          eventBorderColor="transparent"
+          eventTextColor="inherit"
+          editable={true}
+          eventStartEditable={true}
+          eventDurationEditable={false}
+          eventContent={renderEvent}
+          datesSet={onDatesSet}
+          dateClick={onDateClick}
+          eventClick={onEventClick}
+          eventDrop={onEventDrop}
+        />
+      </div>
+      <PlannerEventDialog dialog={dialog} onClose={() => setDialog(PLANNER_DIALOG_CLOSED)} />
+    </div>
+  );
+}

@@ -11,6 +11,7 @@ import {
 import type { BudgetCategoryValue, BudgetEntry, BudgetEntryRequest } from "@/api/types/budget";
 import { lookupIcon } from "./lookupIcons";
 import { tooltipTheme } from "./chartTheme";
+import { NEUTRAL, paletteColor } from "@/lib/palette";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,21 +23,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-
-/**
- * Palette slot names (stored per category in budget_category.color) resolved
- * to CSS variables, so each theme supplies its own validated hex. In code for
- * the same reason as lookupIcons: the values must exist in the stylesheet.
- */
-const SLICE_COLORS: Record<string, string> = {
-  blue: "var(--budget-blue)",
-  green: "var(--budget-green)",
-  magenta: "var(--budget-magenta)",
-  yellow: "var(--budget-yellow)",
-  aqua: "var(--budget-aqua)",
-  orange: "var(--budget-orange)",
-};
-const NEUTRAL_SLICE = "var(--budget-gray)";
 
 /** A pie stops being readable past this many slices; the tail folds into one. */
 const MAX_SLICES = 6;
@@ -239,12 +225,12 @@ function ExpensePie({
       .map((c) => ({
         name: c.label,
         value: sums.get(c.code)!,
-        fill: (c.color && SLICE_COLORS[c.color]) || NEUTRAL_SLICE,
+        fill: paletteColor(c.color),
       }));
     if (ordered.length <= MAX_SLICES) return ordered;
     const kept = ordered.slice(0, MAX_SLICES - 1);
     const rest = ordered.slice(MAX_SLICES - 1).reduce((s, x) => s + x.value, 0);
-    return [...kept, { name: "Other", value: rest, fill: NEUTRAL_SLICE }];
+    return [...kept, { name: "Other", value: rest, fill: NEUTRAL }];
   }, [entries, byCode]);
 
   if (slices.length === 0) {

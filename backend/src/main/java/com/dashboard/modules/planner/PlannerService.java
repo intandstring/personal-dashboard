@@ -1,0 +1,75 @@
+package com.dashboard.modules.planner;
+
+import com.dashboard.core.error.BadRequestException;
+import com.dashboard.core.error.NotFoundException;
+import java.time.LocalDate;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class PlannerService {
+
+    private final PlannerEventRepository repository;
+    private final PlannerCategoryRepository categoryRepository;
+
+    public PlannerService(PlannerEventRepository repository,
+                          PlannerCategoryRepository categoryRepository) {
+        this.repository = repository;
+        this.categoryRepository = categoryRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<PlannerCategoryDto> listCategories() {
+        return categoryRepository.findAllByOrderBySortOrderAsc().stream()
+                .map(PlannerCategoryDto::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<PlannerEventDto> findInRange(LocalDate from, LocalDate to) {
+        return repository.findInRange(from, to).stream()
+                .map(PlannerEventDto::from)
+                .toList();
+    }
+
+    @Transactional
+    public PlannerEventDto create(PlannerEventRequest request) {
+        validate(request);
+        PlannerEvent event = new PlannerEvent(
+                request.title(), request.category(), request.date(),
+                request.startTime(), request.endTime(), request.notes());
+        return PlannerEventDto.from(repository.save(event));
+    }
+
+    @Transactional
+    public PlannerEventDto update(Long id, PlannerEventRequest request) {
+        validate(request);
+        PlannerEvent event = repository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Planner event %d not found".formatted(id)));
+        event.update(request.title(), request.category(), request.date(),
+                request.startTime(), request.endTime(), request.notes());
+        return PlannerEventDto.from(event);
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        if (!repository.existsById(id)) {
+            throw new NotFoundException("Planner event %d not found".formatted(id));
+        }
+        repository.deleteById(id);
+    }
+
+    private void validate(PlannerEventRequest request) {
+        if (!categoryRepository.existsById(request.category())) {
+            throw new BadRequestException(
+                    "Unknown planner category '%s'".formatted(request.category()));
+        }
+        if (request.endTime() != null && request.startTime() == null) {
+            throw new BadRequestException("An end time needs a start time");
+        }
+        if (request.endTime() != null && !request.endTime().isAfter(request.startTime())) {
+            throw new BadRequestException("End time must be after the start time");
+        }
+    }
+}
