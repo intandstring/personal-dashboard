@@ -12,7 +12,19 @@ import { useWorkouts, useWorkoutTypes } from "@/api/fitness";
 import { defaultCode } from "@/api/types/lookup";
 import { lookupIcon } from "./lookupIcons";
 
-const RANGE_DAYS = 56; // last 8 weeks
+// `label` names the option; `phrase` is how it reads mid-sentence, where
+// "the last 1 year" would grate.
+const RANGES = [
+  { days: 28, label: "4 weeks", phrase: "4 weeks" },
+  { days: 56, label: "8 weeks", phrase: "8 weeks" },
+  { days: 182, label: "6 months", phrase: "6 months" },
+  { days: 365, label: "1 year", phrase: "year" },
+] as const;
+
+const DEFAULT_RANGE = 56;
+
+const selectClass =
+  "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 function isoDate(d: Date): string {
   const y = d.getFullYear();
@@ -22,12 +34,16 @@ function isoDate(d: Date): string {
 }
 
 export function FitnessTrendWidget() {
+  const [rangeDays, setRangeDays] = useState<number>(DEFAULT_RANGE);
+  const rangePhrase =
+    RANGES.find((r) => r.days === rangeDays)?.phrase ?? `${rangeDays} days`;
+
   const [from, to] = useMemo(() => {
     const end = new Date();
     const start = new Date();
-    start.setDate(start.getDate() - RANGE_DAYS);
+    start.setDate(start.getDate() - rangeDays);
     return [isoDate(start), isoDate(end)];
-  }, []);
+  }, [rangeDays]);
   const { data: workouts } = useWorkouts(from, to);
   const { data: types } = useWorkoutTypes();
 
@@ -58,6 +74,9 @@ export function FitnessTrendWidget() {
   const useAmount = unit != null && ofType.some((w) => w.amount != null);
   const metricLabel = useAmount ? unit : "minutes";
 
+  // A range of a year spans two of them, so "Jul 19" alone would be ambiguous.
+  const showYear = rangeDays > 182;
+
   const chartData = useMemo(
     () =>
       ofType
@@ -66,21 +85,24 @@ export function FitnessTrendWidget() {
           date: new Date(`${w.date}T00:00:00`).toLocaleDateString(undefined, {
             month: "short",
             day: "numeric",
+            ...(showYear ? { year: "2-digit" as const } : {}),
           }),
           value: useAmount ? w.amount : w.durationMinutes,
         })),
-    [ofType, useAmount],
+    [ofType, useAmount, showYear],
   );
 
   const Icon = lookupIcon(typeValue?.icon);
 
   return (
     <div className="flex h-full flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <Icon className="size-4 text-muted-foreground" />
+      {/* Wraps rather than overflows: two selects plus the unit do not always
+          fit a narrow widget on one line. */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Icon className="size-4 shrink-0 text-muted-foreground" />
         <select
           aria-label="Exercise type"
-          className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className={selectClass}
           value={type}
           onChange={(e) => setSelected(e.target.value)}
         >
@@ -90,22 +112,39 @@ export function FitnessTrendWidget() {
             </option>
           ))}
         </select>
-        <span className="text-xs text-muted-foreground">
-          {metricLabel} · last 8 weeks
-        </span>
+        <select
+          aria-label="Timeframe"
+          className={selectClass}
+          value={rangeDays}
+          onChange={(e) => setRangeDays(Number(e.target.value))}
+        >
+          {RANGES.map((r) => (
+            <option key={r.days} value={r.days}>
+              {r.label}
+            </option>
+          ))}
+        </select>
+        <span className="text-xs text-muted-foreground">{metricLabel}</span>
       </div>
       <div className="min-h-0 flex-1">
         {chartData.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No {typeValue?.label ?? type} workouts {useAmount ? "with an amount " : ""}in the
-            last 8 weeks —
-            log some from the calendar.
+            last {rangePhrase} — log some from the calendar, or widen the timeframe.
           </p>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-              <XAxis dataKey="date" fontSize={11} tickLine={false} />
+              {/* A year of sessions is far more points than there are pixels
+                  for labels, so ticks thin out and the ends always show. */}
+              <XAxis
+                dataKey="date"
+                fontSize={11}
+                tickLine={false}
+                interval="preserveStartEnd"
+                minTickGap={24}
+              />
               <YAxis fontSize={11} tickLine={false} width={45} />
               <Tooltip formatter={(value) => [`${Number(value).toLocaleString()} ${metricLabel}`, typeValue?.label ?? type]} />
               <Line
