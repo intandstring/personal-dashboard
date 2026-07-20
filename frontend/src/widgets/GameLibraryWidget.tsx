@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import {
   useCreateGame,
@@ -59,7 +59,96 @@ function formatDate(iso: string) {
   return `${day} ${MONTHS[month - 1]}${year === thisYear ? "" : ` ${year}`}`;
 }
 
+/**
+ * Only the columns that appear in the wide layout are resizable. Title is
+ * deliberately not: it absorbs whatever the others leave, which is both the
+ * behaviour you want and the reason resizing never has to know which layout
+ * is on screen — every handle lives in an `@xl`-only header and disappears
+ * with it.
+ */
+const RESIZABLE = ["platform", "status", "date", "hours", "rating"] as const;
+type ResizableColumn = (typeof RESIZABLE)[number];
+
+/**
+ * These sum to 348px, plus 36 for the edit button. The seven-column layout
+ * therefore starts at `@xl` (576px) rather than `@md`: fixed columns no longer
+ * compress to their content the way auto layout did, so switching any earlier
+ * left Title with ~70px and truncating every game.
+ */
+const DEFAULT_WIDTHS: Record<ResizableColumn, number> = {
+  platform: 80,
+  status: 76,
+  date: 96,
+  hours: 48,
+  rating: 48,
+};
+
+const MIN_WIDTH = 40;
+const STORAGE_KEY = "game-library-column-widths";
+
+type ColumnWidths = Record<ResizableColumn, number>;
+
+function loadWidths(): ColumnWidths {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (!stored) return DEFAULT_WIDTHS;
+    const parsed = JSON.parse(stored) as Partial<Record<string, unknown>>;
+    // Trust nothing from storage: a stale or hand-edited entry must not be
+    // able to collapse a column to zero or bring the table down.
+    const widths = { ...DEFAULT_WIDTHS };
+    for (const key of RESIZABLE) {
+      const value = parsed[key];
+      if (typeof value === "number" && Number.isFinite(value)) {
+        widths[key] = Math.max(MIN_WIDTH, value);
+      }
+    }
+    return widths;
+  } catch {
+    return DEFAULT_WIDTHS;
+  }
+}
+
 export function GameLibraryWidget() {
+  const [widths, setWidths] = useState<ColumnWidths>(loadWidths);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(widths));
+  }, [widths]);
+
+  const resize = (column: ResizableColumn) => (event: React.PointerEvent) => {
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = widths[column];
+
+    const onMove = (e: PointerEvent) =>
+      setWidths((w) => ({
+        ...w,
+        [column]: Math.max(MIN_WIDTH, startWidth + e.clientX - startX),
+      }));
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      document.body.style.userSelect = "";
+    };
+
+    // Dragging over text would otherwise select it the whole way.
+    document.body.style.userSelect = "none";
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
+
+  const nudge = (column: ResizableColumn) => (event: React.KeyboardEvent) => {
+    const step = event.shiftKey ? 16 : 4;
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      const delta = event.key === "ArrowLeft" ? -step : step;
+      setWidths((w) => ({ ...w, [column]: Math.max(MIN_WIDTH, w[column] + delta) }));
+    }
+  };
+
+  const resetColumn = (column: ResizableColumn) =>
+    setWidths((w) => ({ ...w, [column]: DEFAULT_WIDTHS[column] }));
+
   const [filter, setFilter] = useState<Filter>("ALL");
   const [dialogGame, setDialogGame] = useState<Game | null | "new">(null);
   const { data: games } = useGames(filter === "ALL" ? undefined : filter);
@@ -89,16 +178,55 @@ export function GameLibraryWidget() {
       {/* Container (not viewport) queries: the widget is resizable, so the
           breakpoint that matters is this box's width, not the screen's. */}
       <div className="@container min-h-0 flex-1 overflow-auto">
-        <table className="w-full text-sm">
+        {/* Fixed layout only in the wide view: it is what lets a column be
+            dragged narrower than its content. The compact view keeps auto
+            layout, where the folded line needs to size itself. */}
+        <table className="w-full text-sm @xl:table-fixed">
           <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground">
             <tr>
               <th className="py-1.5 pr-2 font-medium">Title</th>
-              <th className="hidden py-1.5 pr-2 font-medium @md:table-cell">Platform</th>
-              <th className="py-1.5 pr-2 font-medium">Status</th>
-              <th className="hidden py-1.5 pr-2 font-medium @md:table-cell">Date</th>
-              <th className="hidden py-1.5 pr-2 font-medium @md:table-cell">Hours</th>
-              <th className="hidden py-1.5 pr-2 font-medium @md:table-cell">Rating</th>
-              <th className="py-1.5 font-medium"></th>
+              <ResizableHeader
+                label="Platform"
+                width={widths.platform}
+                className="hidden @xl:table-cell"
+                onResize={resize("platform")}
+                onKeyDown={nudge("platform")}
+                onReset={() => resetColumn("platform")}
+              />
+              {/* Status survives into the compact view, so it keeps its width
+                  there too — the handle is what hides, not the column. */}
+              <ResizableHeader
+                label="Status"
+                width={widths.status}
+                onResize={resize("status")}
+                onKeyDown={nudge("status")}
+                onReset={() => resetColumn("status")}
+              />
+              <ResizableHeader
+                label="Date"
+                width={widths.date}
+                className="hidden @xl:table-cell"
+                onResize={resize("date")}
+                onKeyDown={nudge("date")}
+                onReset={() => resetColumn("date")}
+              />
+              <ResizableHeader
+                label="Hours"
+                width={widths.hours}
+                className="hidden @xl:table-cell"
+                onResize={resize("hours")}
+                onKeyDown={nudge("hours")}
+                onReset={() => resetColumn("hours")}
+              />
+              <ResizableHeader
+                label="Rating"
+                width={widths.rating}
+                className="hidden @xl:table-cell"
+                onResize={resize("rating")}
+                onKeyDown={nudge("rating")}
+                onReset={() => resetColumn("rating")}
+              />
+              <th className="w-9 py-1.5 font-medium" aria-label="Actions"></th>
             </tr>
           </thead>
           <tbody>
@@ -108,11 +236,13 @@ export function GameLibraryWidget() {
                     which is what gives truncate something definite to work with. */}
                 <td className="w-full max-w-0 py-1.5 pr-2">
                   <div className="truncate font-medium">{game.title}</div>
-                  <div className="truncate text-xs text-muted-foreground @md:hidden">
+                  <div className="truncate text-xs text-muted-foreground @xl:hidden">
                     <CompactMeta game={game} platforms={platforms} statuses={statuses} />
                   </div>
                 </td>
-                <td className="hidden py-1.5 pr-2 text-muted-foreground @md:table-cell">
+                {/* Cells clip rather than push back, so a column narrowed by
+                    the handle actually stays narrow. */}
+                <td className="hidden truncate py-1.5 pr-2 text-muted-foreground @xl:table-cell">
                   {game.platform ? (
                     <PlatformLabel
                       platform={(platforms ?? []).find((p) => p.code === game.platform)}
@@ -122,14 +252,14 @@ export function GameLibraryWidget() {
                     "—"
                   )}
                 </td>
-                <td className="py-1.5 pr-2">
+                <td className="truncate py-1.5 pr-2">
                   <Badge className={statusBadge(game.status)}>{statusLabel(game.status)}</Badge>
                 </td>
-                <td className="hidden py-1.5 pr-2 whitespace-nowrap text-muted-foreground @md:table-cell">
+                <td className="hidden truncate py-1.5 pr-2 whitespace-nowrap text-muted-foreground @xl:table-cell">
                   <GameDate game={game} statuses={statuses} />
                 </td>
-                <td className="hidden py-1.5 pr-2 @md:table-cell">{game.hoursPlayed}</td>
-                <td className="hidden py-1.5 pr-2 @md:table-cell">{game.rating ?? "—"}</td>
+                <td className="hidden truncate py-1.5 pr-2 @xl:table-cell">{game.hoursPlayed}</td>
+                <td className="hidden truncate py-1.5 pr-2 @xl:table-cell">{game.rating ?? "—"}</td>
                 <td className="py-1.5 text-right">
                   <Button
                     variant="ghost"
@@ -154,6 +284,51 @@ export function GameLibraryWidget() {
       </div>
       <GameDialog game={dialogGame} onClose={() => setDialogGame(null)} />
     </div>
+  );
+}
+
+interface ResizableHeaderProps {
+  label: string;
+  width: number;
+  className?: string;
+  onResize: (event: React.PointerEvent) => void;
+  onKeyDown: (event: React.KeyboardEvent) => void;
+  onReset: () => void;
+}
+
+/**
+ * A header cell with a drag handle on its trailing edge. The handle is a
+ * focusable separator, so the column can also be sized with the arrow keys
+ * (shift for bigger steps) and reset with a double-click.
+ */
+function ResizableHeader({
+  label,
+  width,
+  className = "",
+  onResize,
+  onKeyDown,
+  onReset,
+}: ResizableHeaderProps) {
+  return (
+    <th
+      style={{ width }}
+      className={`relative truncate py-1.5 pr-2 font-medium ${className}`}
+    >
+      {label}
+      <span
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={`Resize ${label} column`}
+        tabIndex={0}
+        onPointerDown={onResize}
+        onKeyDown={onKeyDown}
+        onDoubleClick={onReset}
+        title={`Drag to resize · double-click to reset`}
+        // Sits half over the gap so it is grabbable without stealing clicks
+        // from the header text.
+        className="absolute top-0 -right-0.5 hidden h-full w-1.5 cursor-col-resize rounded-full hover:bg-border focus-visible:bg-ring focus-visible:outline-none @xl:block"
+      />
+    </th>
   );
 }
 

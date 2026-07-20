@@ -32,7 +32,7 @@ A modular personal dashboard built in phases (see the implementation plan): Spri
    - Lookup tables can own **rules**, not just values: `game_status.end_date_label` decides which statuses have an end date and what it is called, so the form field and the server-side validation both read it rather than hardcoding `FINISHED`/`DROPPED`. Prefer this to branching on codes when a rule applies per-row.
    - Codes the app branches on are named constants (`GameStatus.PLAYING`, `STATUS_ACTIVE`) — deleting those rows needs a code change; other rows are free to come and go.
 
-6. **Widgets adapt to their own width, not the screen's.** Widgets are resized independently on the grid, so viewport breakpoints (`sm:`, `md:`) tell a widget nothing useful. Mark the box that should respond with `@container` and use container variants (`@md:table-cell`) — see the Game Library table, which drops columns below 28rem and folds them into a line under the title rather than scrolling sideways.
+6. **Widgets adapt to their own width, not the screen's.** Widgets are resized independently on the grid, so viewport breakpoints (`sm:`, `md:`) tell a widget nothing useful. Mark the box that should respond with `@container` and use container variants (`@xl:table-cell`) — see the Game Library table, which drops columns below 36rem and folds them into a line under the title rather than scrolling sideways. When a table also uses `table-fixed`, pick the breakpoint from the sum of the column widths plus room for the flexible column: fixed columns do not compress to their content the way auto layout does, so a breakpoint tuned for `auto` will starve the flexible column.
 
 ## Conventions
 
