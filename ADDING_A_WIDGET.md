@@ -26,6 +26,8 @@ Add `backend/src/main/resources/db/migration/V<next>__<name>_<description>.sql` 
 
 Run `./mvnw test -Dtest=FlywayMigrationTest` and bump its expected migration count.
 
+Modules that persist nothing skip this step entirely — the `weather` module (a proxy over Open-Meteo, no entity/repository) is the worked example, including how external calls are wrapped (`RestClient` + `UpstreamException` → 502) and cached in the service.
+
 ## 3. Typed contract + hooks
 
 - `frontend/src/api/types/<name>.ts` — interfaces mirroring the backend DTOs field-for-field (see `types/fitness.ts`).

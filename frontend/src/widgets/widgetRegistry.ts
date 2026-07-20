@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
+  CloudSun,
   Dumbbell,
   Gamepad2,
   LineChart,
@@ -20,6 +21,7 @@ import { GoalsWidget } from "./GoalsWidget";
 import { HelloWidget } from "./HelloWidget";
 import { JournalWidget } from "./JournalWidget";
 import { NowPlayingWidget } from "./NowPlayingWidget";
+import { WeatherWidget } from "./WeatherWidget";
 
 export interface WidgetDefinition {
   component: ComponentType;
@@ -81,6 +83,12 @@ export const widgetRegistry: Record<string, WidgetDefinition> = {
     title: "Journal",
     defaultSize: { w: 4, h: 5 },
     icon: NotebookPen,
+  },
+  weather: {
+    component: WeatherWidget,
+    title: "Weather",
+    defaultSize: { w: 3, h: 3 },
+    icon: CloudSun,
   },
   "goal-detail": {
     component: GoalDetailWidget,
