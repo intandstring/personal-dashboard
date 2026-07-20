@@ -18,6 +18,25 @@ services:
       timeout: 5s
       retries: 10
 
+  # Automated daily pg_dump into ./backups (auto-*.dump, newest 14 kept).
+  # Runs whenever the stack runs — no host cron/launchd to configure.
+  # Schedule and retention: scripts/backup-loop.sh + scripts/README.md.
+  backup:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${DB_NAME}
+      PGUSER: ${DB_USER}
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./backups:/backups
+      - ./scripts/backup-loop.sh:/backup-loop.sh:ro
+    entrypoint: ["bash", "/backup-loop.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   app:
     build: .
     restart: unless-stopped

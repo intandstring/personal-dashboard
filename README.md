@@ -6,7 +6,7 @@ A modular personal dashboard: draggable/resizable widgets for fitness (workout c
 
 - **Backend** — Java 21, Spring Boot 4.1, Spring Data JPA, Flyway, PostgreSQL 16
 - **Frontend** — React 18 + TypeScript + Vite, TanStack Query, Tailwind CSS 4, shadcn/ui, react-grid-layout, FullCalendar, Recharts
-- **Infra** — Docker Compose (two containers: `postgres` + `app`); Spring serves the built React bundle
+- **Infra** — Docker Compose (three containers: `postgres` + `app` + `backup`); Spring serves the built React bundle
 
 ## Quick start (Docker)
 
@@ -29,12 +29,14 @@ Postgres data lives in the **external** volume `personal-dashboard-pgdata` (crea
 
 **The only way to lose data now is deliberately**: `docker volume rm personal-dashboard-pgdata` while the stack is down (or a disk failure — which is what backups are for).
 
-Backups (see [scripts/README.md](scripts/README.md)):
+**Backups are automatic.** The `backup` container dumps the database to `backups/auto-<timestamp>.dump` daily whenever the stack is running, keeping the newest 14 — so a bad bulk edit or accidental delete is at most a `scripts/restore.sh` away from yesterday's state. Manual dumps on top (before something risky) and restore (see [scripts/README.md](scripts/README.md)):
 
 ```sh
-scripts/backup.sh                                # writes backups/dashboard-<timestamp>.dump
-scripts/restore.sh backups/dashboard-<ts>.dump   # replaces current data (asks first)
+scripts/backup.sh                                # on-demand: backups/dashboard-<timestamp>.dump
+scripts/restore.sh backups/<any-dump>.dump       # replaces current data (asks first)
 ```
+
+The dumps live on the same disk as the database — copy `backups/` off-machine occasionally for disk-failure protection.
 
 ## Local development
 

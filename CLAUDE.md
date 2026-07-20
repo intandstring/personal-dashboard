@@ -19,7 +19,7 @@ A modular personal dashboard built in phases (see the implementation plan): Spri
 - **Backend (from `backend/`):** `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` — run locally against Postgres; `./mvnw test` — run tests; `./mvnw test -Dtest=ClassName` — single test class
 - **Frontend (from `frontend/`):** `npm run dev` — Vite dev server on :5173 with `/api` proxy to :8080; `npm run build` — production build; `npm run lint`
 - **Full stack:** `docker compose up --build` — postgres + app; app serves the React bundle and the API. DB credentials come from `.env` (never committed).
-- **Backups:** `scripts/backup.sh` (pg_dump to `backups/`, gitignored) and `scripts/restore.sh <dump>` (destructive, prompts first) — see `scripts/README.md`.
+- **Backups:** automatic — the `backup` compose service dumps daily to `backups/auto-*.dump` (newest 14 kept) whenever the stack runs. `scripts/backup.sh` for on-demand dumps, `scripts/restore.sh <dump>` to restore (destructive, prompts first) — see `scripts/README.md`.
 
 ## Architecture principles
 
