@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
@@ -67,12 +68,14 @@ function MoveToPaneMenu({
         }
       />
       <DropdownMenuContent align="end" onMouseDown={(e) => e.stopPropagation()}>
-        <DropdownMenuLabel className="text-muted-foreground">Move to pane</DropdownMenuLabel>
-        {targets.map((pane) => (
-          <DropdownMenuItem key={pane.id} onClick={() => onMove(pane.id)}>
-            {pane.name}
-          </DropdownMenuItem>
-        ))}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="text-muted-foreground">Move to pane</DropdownMenuLabel>
+          {targets.map((pane) => (
+            <DropdownMenuItem key={pane.id} onClick={() => onMove(pane.id)}>
+              {pane.name}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );
