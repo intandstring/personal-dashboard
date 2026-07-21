@@ -27,22 +27,23 @@ class LayoutControllerTest {
     @Test
     void getLayoutReturnsEntries() throws Exception {
         when(layoutService.getLayout())
-                .thenReturn(List.of(new WidgetLayoutDto("hello", 0, 0, 3, 2, true)));
+                .thenReturn(List.of(new WidgetLayoutDto("hello", 1L, 0, 0, 3, 2, true)));
 
         mockMvc.perform(get("/api/layout"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].widgetKey").value("hello"))
+                .andExpect(jsonPath("$[0].paneId").value(1))
                 .andExpect(jsonPath("$[0].enabled").value(true));
     }
 
     @Test
     void putLayoutUpsertsAndReturnsAll() throws Exception {
         when(layoutService.upsertLayout(anyList()))
-                .thenReturn(List.of(new WidgetLayoutDto("hello", 1, 2, 3, 4, true)));
+                .thenReturn(List.of(new WidgetLayoutDto("hello", 1L, 1, 2, 3, 4, true)));
 
         mockMvc.perform(put("/api/layout")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("[{\"widgetKey\":\"hello\",\"x\":1,\"y\":2,\"w\":3,\"h\":4,\"enabled\":true}]"))
+                        .content("[{\"widgetKey\":\"hello\",\"paneId\":1,\"x\":1,\"y\":2,\"w\":3,\"h\":4,\"enabled\":true}]"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].x").value(1));
     }
@@ -51,7 +52,15 @@ class LayoutControllerTest {
     void putLayoutRejectsBlankWidgetKey() throws Exception {
         mockMvc.perform(put("/api/layout")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("[{\"widgetKey\":\"\",\"x\":0,\"y\":0,\"w\":1,\"h\":1,\"enabled\":true}]"))
+                        .content("[{\"widgetKey\":\"\",\"paneId\":1,\"x\":0,\"y\":0,\"w\":1,\"h\":1,\"enabled\":true}]"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void putLayoutRejectsMissingPaneId() throws Exception {
+        mockMvc.perform(put("/api/layout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("[{\"widgetKey\":\"hello\",\"x\":0,\"y\":0,\"w\":1,\"h\":1,\"enabled\":true}]"))
                 .andExpect(status().isBadRequest());
     }
 }

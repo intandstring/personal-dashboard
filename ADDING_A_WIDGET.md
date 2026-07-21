@@ -50,7 +50,7 @@ Register it in `frontend/src/widgets/widgetRegistry.ts`:
 },
 ```
 
-The key is the `widget_key` persisted by the layout API — pick a stable kebab-case name. That's it: the widget now appears in the "Add widget" picker, and its position/size persist automatically.
+The key is the `widget_key` persisted by the layout API — pick a stable kebab-case name. That's it: the widget now appears in the "Add widget" picker, and its position/size persist automatically. Adding it lands the widget on the **active pane**; panes are a dashboard-shell concern, so no widget code deals with them.
 
 ## 6. Tests
 

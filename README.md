@@ -83,12 +83,15 @@ backend/
 frontend/
   src/api/           fetch client, TanStack Query hooks, types mirroring backend DTOs
   src/widgets/       one file per widget + widgetRegistry.ts
-  src/components/    dashboard shell (WidgetChrome, AddWidgetPicker, ThemeToggle, ui/)
+  src/components/    dashboard shell (WidgetChrome, AddWidgetPicker, PaneTabs, PaneDialog,
+                     JumpToWidgetPicker, ThemeToggle, ui/)
   src/pages/         DashboardPage (react-grid-layout, debounced layout persistence)
 scripts/             database backup/restore (see scripts/README.md)
 ```
 
 Principles: feature modules are isolated (`core` is the only shared package); all schema changes go through Flyway (`V<n>__<module>_<desc>.sql`, never edit an applied migration); DTOs at the API boundary only; every endpoint has a mirrored TypeScript type and query hook.
+
+**Widgets live on panes.** A pane is a page of the dashboard; panes are user-created (add with the `+` in the tab strip, rename or delete from each tab's menu — the app always keeps at least one). Each widget lives on exactly **one** pane: `dashboard_layout` still holds one row per widget (`widget_key` UNIQUE) but now carries a `pane_id`, and "Add widget" only offers widgets that aren't placed anywhere. A widget's header has a **Move to pane** control; the top bar's **Jump to widget** dropdown lists every deployed widget grouped by pane and flips to the one holding it. Deleting a pane returns its widgets to the Add-widget pool (the `pane_id` FK is `ON DELETE CASCADE`, so their rows go with the pane). Panes are core dashboard config (`/api/panes`, `com.dashboard.core.layout`), and the migration that introduced them seeds a single "Dashboard" pane so every pre-existing widget keeps its place. The active pane is remembered per browser in `localStorage`.
 
 **Dropdown values live in the database.** Workout types, game platforms, and the game/goal statuses are lookup tables (`workout_type`, `game_platform`, `game_status`, `goal_status`) holding the code, display label, sort order, default flag, and icon name. Domain tables reference them by foreign key, the API rejects unknown codes with a 400, and the UI builds every dropdown from `/api/…` rather than a hardcoded list — so adding an option is an `INSERT` in a new migration, with no Java or TypeScript to touch.
 

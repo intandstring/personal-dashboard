@@ -19,6 +19,9 @@ public class DashboardLayoutEntry {
     @Column(name = "widget_key", nullable = false, unique = true, length = 64)
     private String widgetKey;
 
+    @Column(name = "pane_id", nullable = false)
+    private Long paneId;
+
     @Column(nullable = false)
     private int x;
 
@@ -40,8 +43,10 @@ public class DashboardLayoutEntry {
     protected DashboardLayoutEntry() {
     }
 
-    public DashboardLayoutEntry(String widgetKey, int x, int y, int w, int h, boolean enabled) {
+    public DashboardLayoutEntry(String widgetKey, Long paneId, int x, int y, int w, int h,
+            boolean enabled) {
         this.widgetKey = widgetKey;
+        this.paneId = paneId;
         this.x = x;
         this.y = y;
         this.w = w;
@@ -50,7 +55,8 @@ public class DashboardLayoutEntry {
         this.updatedAt = Instant.now();
     }
 
-    public void update(int x, int y, int w, int h, boolean enabled) {
+    public void update(Long paneId, int x, int y, int w, int h, boolean enabled) {
+        this.paneId = paneId;
         this.x = x;
         this.y = y;
         this.w = w;
@@ -65,6 +71,10 @@ public class DashboardLayoutEntry {
 
     public String getWidgetKey() {
         return widgetKey;
+    }
+
+    public Long getPaneId() {
+        return paneId;
     }
 
     public int getX() {

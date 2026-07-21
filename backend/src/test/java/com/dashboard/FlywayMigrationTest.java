@@ -34,7 +34,7 @@ class FlywayMigrationTest {
 
         var result = flyway.migrate();
         assertThat(result.success).isTrue();
-        assertThat(result.migrationsExecuted).isEqualTo(9);
+        assertThat(result.migrationsExecuted).isEqualTo(10);
 
         try (Connection conn = DriverManager.getConnection(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
@@ -44,11 +44,13 @@ class FlywayMigrationTest {
                 tables.add(rs.getString("TABLE_NAME"));
             }
             assertThat(tables).contains(
-                    "dashboard_layout", "workout", "game", "goal", "goal_progress",
-                    "workout_type", "game_platform", "game_status", "goal_status",
+                    "dashboard_layout", "dashboard_pane", "workout", "game", "goal",
+                    "goal_progress", "workout_type", "game_platform", "game_status", "goal_status",
                     "goal_subtask", "journal_entry", "budget_category", "budget_entry",
                     "planner_category", "planner_event");
 
+            // One pane is seeded so existing widgets have a home after backfill.
+            assertThat(count(conn, "dashboard_pane")).isEqualTo(1);
             assertThat(count(conn, "workout_type")).isEqualTo(8);
             assertThat(count(conn, "game_platform")).isEqualTo(5);
             assertThat(count(conn, "game_status")).isEqualTo(4);

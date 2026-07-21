@@ -9,11 +9,20 @@ interface WidgetChromeProps {
   onRemove: () => void;
   /** Optional per-widget controls rendered in the title bar. */
   settings?: ReactNode;
+  /** Optional "move to pane" control rendered before the remove button. */
+  moveMenu?: ReactNode;
   children: ReactNode;
 }
 
 /** Card frame that every dashboard widget renders inside. */
-export function WidgetChrome({ title, icon: Icon, onRemove, settings, children }: WidgetChromeProps) {
+export function WidgetChrome({
+  title,
+  icon: Icon,
+  onRemove,
+  settings,
+  moveMenu,
+  children,
+}: WidgetChromeProps) {
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm">
       <div className="widget-drag-handle flex cursor-move items-center gap-2 border-b px-3 py-2">
@@ -21,6 +30,7 @@ export function WidgetChrome({ title, icon: Icon, onRemove, settings, children }
         <span className="text-sm font-medium">{title}</span>
         <div className="ml-auto flex items-center gap-1">
           {settings}
+          {moveMenu}
           <Button
             variant="ghost"
             size="icon"
