@@ -1,0 +1,157 @@
+package com.dashboard.modules.watching;
+
+import com.dashboard.core.error.NotConfiguredException;
+import com.dashboard.core.error.UpstreamException;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+/**
+ * The dashboard's only door to TMDB. Shaped like {@code OpenMeteoClient}: every
+ * failure — network, non-2xx, unparseable body — surfaces as
+ * {@link UpstreamException} (502), and the base URL is a property so tests can
+ * point at a stub.
+ *
+ * <p>Unlike Open-Meteo this upstream needs a key. It is read from configuration,
+ * only ever sent to TMDB, and never returned in a response; a blank key raises
+ * {@link NotConfiguredException} (503) rather than sending a doomed request.
+ */
+@Component
+public class TmdbClient {
+
+    private final RestClient client;
+    private final String apiKey;
+
+    public TmdbClient(@Value("${tmdb.base-url:https://api.themoviedb.org}") String baseUrl,
+                      @Value("${tmdb.api-key:}") String apiKey) {
+        this.client = RestClient.builder().baseUrl(baseUrl).build();
+        this.apiKey = apiKey == null ? "" : apiKey.trim();
+    }
+
+    public boolean isConfigured() {
+        return !apiKey.isEmpty();
+    }
+
+    private void requireConfigured() {
+        if (!isConfigured()) {
+            throw new NotConfiguredException(
+                    "Title search needs a TMDB API key — set TMDB_API_KEY (see DEPLOY.md)");
+        }
+    }
+
+    /**
+     * Films and series in one call. People are filtered out: {@code search/multi}
+     * happily returns actors, which have nothing to watch.
+     */
+    public List<MediaSearchResultDto> search(String query) {
+        requireConfigured();
+        MultiSearchResponse response;
+        try {
+            response = client.get()
+                    .uri(uri -> uri.path("/3/search/multi")
+                            .queryParam("api_key", apiKey)
+                            .queryParam("query", query)
+                            .queryParam("include_adult", false)
+                            .build())
+                    .retrieve()
+                    .body(MultiSearchResponse.class);
+        } catch (RestClientException e) {
+            throw new UpstreamException("Title search is unavailable", e);
+        }
+        if (response == null || response.results() == null) {
+            throw new UpstreamException("Title search returned an unexpected response", null);
+        }
+        List<MediaSearchResultDto> results = new ArrayList<>();
+        for (MultiSearchResponse.Result raw : response.results()) {
+            MediaSearchResultDto dto = toDto(raw);
+            if (dto != null) {
+                results.add(dto);
+            }
+        }
+        return results;
+    }
+
+    /**
+     * Season count for a series, so a newly added show can display "S1 of 4"
+     * without a second round trip from the browser.
+     */
+    public Integer seasonCount(int tmdbId) {
+        requireConfigured();
+        TvDetailsResponse response;
+        try {
+            response = client.get()
+                    .uri(uri -> uri.path("/3/tv/{id}")
+                            .queryParam("api_key", apiKey)
+                            .build(tmdbId))
+                    .retrieve()
+                    .body(TvDetailsResponse.class);
+        } catch (RestClientException e) {
+            throw new UpstreamException("Series lookup is unavailable", e);
+        }
+        return response == null ? null : response.numberOfSeasons();
+    }
+
+    /** Returns null for anything that isn't a film or a series (i.e. people). */
+    private static MediaSearchResultDto toDto(MultiSearchResponse.Result raw) {
+        String mediaType = switch (raw.mediaType() == null ? "" : raw.mediaType()) {
+            case "movie" -> WatchItem.MOVIE;
+            case "tv" -> WatchItem.TV;
+            default -> null;
+        };
+        if (mediaType == null) {
+            return null;
+        }
+        boolean isMovie = WatchItem.MOVIE.equals(mediaType);
+        String title = isMovie ? raw.title() : raw.name();
+        if (title == null || title.isBlank()) {
+            return null;
+        }
+        return new MediaSearchResultDto(
+                raw.id(),
+                mediaType,
+                title,
+                year(isMovie ? raw.releaseDate() : raw.firstAirDate()),
+                raw.posterPath(),
+                raw.overview());
+    }
+
+    /**
+     * TMDB dates are {@code yyyy-MM-dd}, but an unreleased title can carry an
+     * empty string — hence the leading-4-digits check rather than a parse.
+     */
+    private static Integer year(String date) {
+        if (date == null || date.length() < 4) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(date.substring(0, 4));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    // Raw upstream shapes, flattened in toDto.
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record MultiSearchResponse(List<Result> results) {
+
+        @JsonIgnoreProperties(ignoreUnknown = true)
+        record Result(
+                Integer id,
+                @JsonProperty("media_type") String mediaType,
+                String title,                                  // films
+                String name,                                   // series
+                @JsonProperty("release_date") String releaseDate,
+                @JsonProperty("first_air_date") String firstAirDate,
+                @JsonProperty("poster_path") String posterPath,
+                String overview) {}
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record TvDetailsResponse(@JsonProperty("number_of_seasons") Integer numberOfSeasons) {}
+}

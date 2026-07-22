@@ -15,6 +15,12 @@ export interface Game {
   startedAt: string | null;
   endedAt: string | null;
   notes: string | null;
+  /** IGDB identity; null for a game typed in by hand. */
+  igdbId: number | null;
+  /** IGDB image id — build the URL with lib/artwork's igdbCover(). */
+  igdbCoverId: string | null;
+  /** The game's release date, not startedAt (when you started it). */
+  releasedAt: string | null;
 }
 
 export interface GameRequest {
@@ -26,6 +32,19 @@ export interface GameRequest {
   startedAt?: string | null;
   endedAt?: string | null;
   notes?: string | null;
+  igdbId?: number | null;
+  igdbCoverId?: string | null;
+  releasedAt?: string | null;
+}
+
+/** One IGDB search hit, normalised for the Add-game dialog. */
+export interface GameSearchResult {
+  igdbId: number;
+  name: string;
+  releasedAt?: string;
+  coverImageId?: string;
+  /** One of our platform codes, resolved from IGDB's slugs; absent if unmatched. */
+  platformCode?: string;
 }
 
 /** Games in this status are what the Now Playing widget lists. */

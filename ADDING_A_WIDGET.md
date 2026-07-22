@@ -28,6 +28,8 @@ Run `./mvnw test -Dtest=FlywayMigrationTest` and bump its expected migration cou
 
 Modules that persist nothing skip this step entirely — the `weather` module (a proxy over Open-Meteo, no entity/repository) is the worked example, including how external calls are wrapped (`RestClient` + `UpstreamException` → 502) and cached in the service.
 
+Upstreams needing a **credential** add one rule: read it from configuration (never hardcode, never send it to the browser) and raise `NotConfiguredException` → 503 when it is blank, so the app still starts and every other endpoint keeps working. `watching` (`TmdbClient`, a plain API key) is the worked example; `games` (`IgdbClient` + `IgdbTokenProvider`) is the one behind OAuth, where the token is cached and refreshed ahead of expiry.
+
 ## 3. Typed contract + hooks
 
 - `frontend/src/api/types/<name>.ts` — interfaces mirroring the backend DTOs field-for-field (see `types/fitness.ts`).

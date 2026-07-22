@@ -41,23 +41,41 @@ public class Game {
     @Column(columnDefinition = "text")
     private String notes;
 
+    /** IGDB identity, or null for a game typed in by hand. */
+    @Column(name = "igdb_id")
+    private Integer igdbId;
+
+    /** IGDB image id; the frontend builds the CDN URL. */
+    @Column(name = "igdb_cover_id", length = 64)
+    private String igdbCoverId;
+
+    /** The game's release date — not startedAt, which is when you started it. */
+    @Column(name = "released_at")
+    private LocalDate releasedAt;
+
     protected Game() {
     }
 
     public Game(String title, String platform, String status, Integer rating,
-                double hoursPlayed, LocalDate startedAt, LocalDate endedAt, String notes) {
-        this.title = title;
-        this.platform = platform;
-        this.status = status;
-        this.rating = rating;
-        this.hoursPlayed = hoursPlayed;
-        this.startedAt = startedAt;
-        this.endedAt = endedAt;
-        this.notes = notes;
+                double hoursPlayed, LocalDate startedAt, LocalDate endedAt, String notes,
+                Integer igdbId, String igdbCoverId, LocalDate releasedAt) {
+        // IGDB identity is set once, at creation: it is what the uniqueness rule
+        // is built on, so re-pointing a row at another game is add-and-delete.
+        this.igdbId = igdbId;
+        apply(title, platform, status, rating, hoursPlayed, startedAt, endedAt, notes,
+                igdbCoverId, releasedAt);
     }
 
     public void update(String title, String platform, String status, Integer rating,
-                       double hoursPlayed, LocalDate startedAt, LocalDate endedAt, String notes) {
+                       double hoursPlayed, LocalDate startedAt, LocalDate endedAt, String notes,
+                       String igdbCoverId, LocalDate releasedAt) {
+        apply(title, platform, status, rating, hoursPlayed, startedAt, endedAt, notes,
+                igdbCoverId, releasedAt);
+    }
+
+    private void apply(String title, String platform, String status, Integer rating,
+                       double hoursPlayed, LocalDate startedAt, LocalDate endedAt, String notes,
+                       String igdbCoverId, LocalDate releasedAt) {
         this.title = title;
         this.platform = platform;
         this.status = status;
@@ -66,6 +84,8 @@ public class Game {
         this.startedAt = startedAt;
         this.endedAt = endedAt;
         this.notes = notes;
+        this.igdbCoverId = igdbCoverId;
+        this.releasedAt = releasedAt;
     }
 
     public Long getId() {
@@ -102,5 +122,17 @@ public class Game {
 
     public String getNotes() {
         return notes;
+    }
+
+    public Integer getIgdbId() {
+        return igdbId;
+    }
+
+    public String getIgdbCoverId() {
+        return igdbCoverId;
+    }
+
+    public LocalDate getReleasedAt() {
+        return releasedAt;
     }
 }

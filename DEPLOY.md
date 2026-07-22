@@ -72,6 +72,17 @@ cp .env.example .env          # then edit: set a real DB_PASSWORD
 docker volume create personal-dashboard-pgdata
 ```
 
+`.env` also holds three **optional** credentials for metadata lookup. Leave them
+blank and everything works except the search boxes in the Watchlist and Game
+Library, which answer 503 naming the setting they need:
+
+| Setting | Where to get it |
+|---|---|
+| `TMDB_API_KEY` | themoviedb.org → Settings → API → API Key (v3 auth). Free for non-commercial use. |
+| `IGDB_CLIENT_ID` / `IGDB_CLIENT_SECRET` | dev.twitch.tv/console/apps → register an application. IGDB authenticates through Twitch; the backend manages the token itself. |
+
+They are secrets: they stay server-side and are never sent to the browser.
+
 The volume is declared `external` in the compose file precisely so that
 `docker compose down -v` can never delete your data — which also means Compose
 will not create it for you. The command above is a one-time step per machine.
@@ -255,3 +266,4 @@ docker image prune -f
 | Stack does not return after reboot | `sudo systemctl enable docker`. |
 | Dashboard unreachable remotely | `tailscale status` on both devices. |
 | `denied` pulling from GHCR | Pi's token needs `read:packages`, and `docker login ghcr.io` must have been run. |
+| Title or game search returns 503 | `TMDB_API_KEY` / `IGDB_CLIENT_ID` + `IGDB_CLIENT_SECRET` missing from `.env`, or the stack not recreated since adding them (`docker compose up -d`). The message names the setting. |

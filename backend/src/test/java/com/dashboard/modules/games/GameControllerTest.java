@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.dashboard.core.error.BadRequestException;
+import com.dashboard.core.error.NotConfiguredException;
+import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,7 +28,7 @@ class GameControllerTest {
     private GameService gameService;
 
     private final GameDto sample = new GameDto(
-            1L, "Hades II", "PC", "PLAYING", null, 12.5, null, null, null);
+            1L, "Hades II", "PC", "PLAYING", null, 12.5, null, null, null, null, null, null);
 
     @Test
     void listFiltersByStatus() throws Exception {
@@ -91,6 +93,30 @@ class GameControllerTest {
                         .content("{\"title\":\"\",\"status\":\"BACKLOG\",\"hoursPlayed\":0}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.title").exists());
+    }
+
+    @Test
+    void searchReturnsMatchesWithResolvedPlatform() throws Exception {
+        when(gameService.search("hollow")).thenReturn(List.of(new GameSearchResultDto(
+                1905, "Hollow Knight", LocalDate.of(2017, 2, 24), "co1rgi", "PC")));
+
+        mockMvc.perform(get("/api/games/search?query=hollow"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].igdbId").value(1905))
+                .andExpect(jsonPath("$[0].name").value("Hollow Knight"))
+                .andExpect(jsonPath("$[0].releasedAt").value("2017-02-24"))
+                .andExpect(jsonPath("$[0].platformCode").value("PC"));
+    }
+
+    /** No IGDB credentials is a deployment choice, not a failure: 503, not 500. */
+    @Test
+    void searchIsUnavailableWithoutCredentials() throws Exception {
+        when(gameService.search("hollow")).thenThrow(new NotConfiguredException(
+                "Game search needs IGDB credentials"));
+
+        mockMvc.perform(get("/api/games/search?query=hollow"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value("Game search needs IGDB credentials"));
     }
 
     /** The end-date rule is data: statuses that have one say what it's called. */

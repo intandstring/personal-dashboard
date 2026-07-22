@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   CalendarClock,
   CalendarDays,
+  Clapperboard,
   CloudSun,
   Dumbbell,
   Gamepad2,
@@ -27,6 +28,7 @@ import { LinksWidget } from "./LinksWidget";
 import { NowPlayingWidget } from "./NowPlayingWidget";
 import { PlannerWidget } from "./PlannerWidget";
 import { TodayWidget } from "./TodayWidget";
+import { WatchlistWidget } from "./WatchlistWidget";
 import { WeatherWidget } from "./WeatherWidget";
 
 export interface WidgetDefinition {
@@ -107,6 +109,12 @@ export const widgetRegistry: Record<string, WidgetDefinition> = {
     title: "Weather",
     defaultSize: { w: 3, h: 3 },
     icon: CloudSun,
+  },
+  watchlist: {
+    component: WatchlistWidget,
+    title: "Watchlist",
+    defaultSize: { w: 4, h: 5 },
+    icon: Clapperboard,
   },
   links: {
     component: LinksWidget,

@@ -63,6 +63,17 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * A missing API credential. Logged at info: it is a deployment choice, not
+     * a failure, and it repeats on every search until the value is set.
+     */
+    @ExceptionHandler(NotConfiguredException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ErrorResponse handleNotConfigured(NotConfiguredException ex) {
+        log.info("Feature not configured: {}", ex.getMessage());
+        return ErrorResponse.of(503, "Service Unavailable", ex.getMessage());
+    }
+
+    /**
      * A URL that matches no controller and no static file. Routine in normal
      * use — a browser tab left open across a rebuild asks for the previous
      * bundle's hashed filenames — so it is a plain 404, not a logged failure.

@@ -4,11 +4,20 @@ import {
   useCreateGame,
   useDeleteGame,
   useGamePlatforms,
+  useGameSearch,
   useGameStatuses,
   useGames,
   useUpdateGame,
 } from "@/api/games";
-import type { Game, GameRequest, GameStatus, GameStatusValue } from "@/api/types/games";
+import type {
+  Game,
+  GameRequest,
+  GameSearchResult,
+  GameStatus,
+  GameStatusValue,
+} from "@/api/types/games";
+import { igdbCover } from "@/lib/artwork";
+import { MediaSearchPicker } from "@/components/MediaSearchPicker";
 import type { LookupValue } from "@/api/types/lookup";
 import { defaultCode } from "@/api/types/lookup";
 import { lookupIcon } from "./lookupIcons";
@@ -263,9 +272,23 @@ export function GameLibraryWidget() {
                 {/* max-w-0 + w-full makes this cell absorb the leftover width,
                     which is what gives truncate something definite to work with. */}
                 <td className="w-full max-w-0 py-1.5 pr-2">
-                  <div className="truncate font-medium">{game.title}</div>
-                  <div className="truncate text-xs text-muted-foreground @xl:hidden">
-                    <CompactMeta game={game} platforms={platforms} statuses={statuses} />
+                  <div className="flex items-center gap-2">
+                    {/* Only games added from IGDB have a cover; hand-typed rows
+                        show no placeholder, so the column doesn't grow for them. */}
+                    {igdbCover(game.igdbCoverId, "t_cover_small") && (
+                      <img
+                        src={igdbCover(game.igdbCoverId, "t_cover_small")!}
+                        alt=""
+                        loading="lazy"
+                        className="h-8 w-6 shrink-0 rounded-sm object-cover"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">{game.title}</div>
+                      <div className="truncate text-xs text-muted-foreground @xl:hidden">
+                        <CompactMeta game={game} platforms={platforms} statuses={statuses} />
+                      </div>
+                    </div>
                   </div>
                 </td>
                 {/* Cells clip rather than push back, so a column narrowed by
@@ -455,6 +478,13 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
   const [endedAt, setEndedAt] = useState("");
   const [notes, setNotes] = useState("");
   const [lastKey, setLastKey] = useState("");
+  // Metadata from IGDB; carried through a save but never typed by hand.
+  const [igdbId, setIgdbId] = useState<number | null>(null);
+  const [igdbCoverId, setIgdbCoverId] = useState<string | null>(null);
+  const [releasedAt, setReleasedAt] = useState<string | null>(null);
+
+  const [query, setQuery] = useState("");
+  const { data: searchResults, isFetching: searching, error: searchError } = useGameSearch(query);
 
   // "Finished"/"Dropped"/undefined — the selected status decides whether this
   // game has an end date at all, and what the field is called.
@@ -472,7 +502,24 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
     setStartedAt(editing?.startedAt ?? "");
     setEndedAt(editing?.endedAt ?? "");
     setNotes(editing?.notes ?? "");
+    setIgdbId(editing?.igdbId ?? null);
+    setIgdbCoverId(editing?.igdbCoverId ?? null);
+    setReleasedAt(editing?.releasedAt ?? null);
+    setQuery("");
   }
+
+  /**
+   * Picking a search result fills the form and leaves it all editable — IGDB's
+   * platform guess in particular is only ever a guess, and a game you own on
+   * two systems needs correcting.
+   */
+  const pick = (hit: GameSearchResult) => {
+    setTitle(hit.name);
+    setIgdbId(hit.igdbId);
+    setIgdbCoverId(hit.coverImageId ?? null);
+    setReleasedAt(hit.releasedAt ?? null);
+    if (hit.platformCode) setPlatform(hit.platformCode);
+  };
 
   const save = () => {
     const request: GameRequest = {
@@ -485,6 +532,9 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
       // Statuses without an end date never send one, whatever was typed before.
       endedAt: endDateLabel ? endedAt || null : null,
       notes: notes || null,
+      igdbId,
+      igdbCoverId,
+      releasedAt,
     };
     const action = editing
       ? updateGame.mutateAsync({ id: editing.id, request })
@@ -503,9 +553,43 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
           <DialogTitle>{editing ? "Edit game" : "Add game"}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor="game-title">Title</Label>
-            <Input id="game-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+          {/* Search only helps when adding: an existing row already has its
+              IGDB identity, and re-pointing it would break the uniqueness rule. */}
+          {!editing && (
+            <div className="grid gap-2">
+              <Label>Search</Label>
+              <MediaSearchPicker
+                placeholder="Search games…"
+                attribution="Data from IGDB"
+                results={(searchResults ?? []).map((r) => ({
+                  key: String(r.igdbId),
+                  title: r.name,
+                  subtitle: r.releasedAt?.slice(0, 4),
+                  imageUrl: igdbCover(r.coverImageId, "t_cover_small"),
+                }))}
+                isFetching={searching}
+                error={searchError}
+                onSearch={setQuery}
+                onPick={(k) => {
+                  const hit = (searchResults ?? []).find((r) => String(r.igdbId) === k);
+                  if (hit) pick(hit);
+                }}
+              />
+              <p className="text-xs text-muted-foreground">…or just fill it in below.</p>
+            </div>
+          )}
+          <div className="flex gap-3">
+            {igdbCover(igdbCoverId, "t_cover_big") && (
+              <img
+                src={igdbCover(igdbCoverId, "t_cover_big")!}
+                alt=""
+                className="h-28 w-[74px] shrink-0 rounded-md object-cover"
+              />
+            )}
+            <div className="grid min-w-0 flex-1 gap-2">
+              <Label htmlFor="game-title">Title</Label>
+              <Input id="game-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-2">

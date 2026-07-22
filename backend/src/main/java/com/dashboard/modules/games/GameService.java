@@ -3,23 +3,45 @@ package com.dashboard.modules.games;
 import com.dashboard.core.error.BadRequestException;
 import com.dashboard.core.error.NotFoundException;
 import com.dashboard.core.lookup.LookupDto;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class GameService {
 
+    private static final Duration SEARCH_CACHE_TTL = Duration.ofMinutes(10);
+    private static final int SEARCH_CACHE_MAX = 100;
+
     private final GameRepository repository;
     private final GamePlatformRepository platformRepository;
     private final GameStatusRepository statusRepository;
+    private final IgdbClient igdb;
+    private final Clock clock;
+    private final Map<String, CachedSearch> searchCache = new ConcurrentHashMap<>();
 
+    @Autowired
     public GameService(GameRepository repository,
                        GamePlatformRepository platformRepository,
-                       GameStatusRepository statusRepository) {
+                       GameStatusRepository statusRepository,
+                       IgdbClient igdb) {
+        this(repository, platformRepository, statusRepository, igdb, Clock.systemUTC());
+    }
+
+    GameService(GameRepository repository, GamePlatformRepository platformRepository,
+                GameStatusRepository statusRepository, IgdbClient igdb, Clock clock) {
         this.repository = repository;
         this.platformRepository = platformRepository;
         this.statusRepository = statusRepository;
+        this.igdb = igdb;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -80,9 +102,14 @@ public class GameService {
     @Transactional
     public GameDto create(GameRequest request) {
         requireValidLookups(request);
+        if (request.igdbId() != null && repository.existsByIgdbId(request.igdbId())) {
+            throw new BadRequestException(
+                    "“%s” is already in your library".formatted(request.title()));
+        }
         Game game = new Game(
                 request.title(), request.platform(), request.status(), request.rating(),
-                request.hoursPlayed(), request.startedAt(), request.endedAt(), request.notes());
+                request.hoursPlayed(), request.startedAt(), request.endedAt(), request.notes(),
+                request.igdbId(), request.igdbCoverId(), request.releasedAt());
         return GameDto.from(repository.save(game));
     }
 
@@ -93,7 +120,8 @@ public class GameService {
                 .orElseThrow(() -> new NotFoundException("Game %d not found".formatted(id)));
         game.update(
                 request.title(), request.platform(), request.status(), request.rating(),
-                request.hoursPlayed(), request.startedAt(), request.endedAt(), request.notes());
+                request.hoursPlayed(), request.startedAt(), request.endedAt(), request.notes(),
+                request.igdbCoverId(), request.releasedAt());
         return GameDto.from(game);
     }
 
@@ -104,4 +132,51 @@ public class GameService {
         }
         repository.deleteById(id);
     }
+
+    /**
+     * IGDB search for the Add-game dialog. Cached for {@link #SEARCH_CACHE_TTL}
+     * because the box fires a request per debounced keystroke and IGDB's free
+     * tier allows only 4 requests a second — the cache is what keeps a fast
+     * typist comfortably inside that.
+     */
+    @Transactional(readOnly = true)
+    public List<GameSearchResultDto> search(String query) {
+        String trimmed = query == null ? "" : query.trim();
+        if (trimmed.length() < 2) {
+            throw new BadRequestException("Game search needs at least 2 characters");
+        }
+        String key = trimmed.toLowerCase(Locale.ROOT);
+        Instant now = clock.instant();
+        CachedSearch cached = searchCache.get(key);
+        if (cached != null && cached.fetchedAt().plus(SEARCH_CACHE_TTL).isAfter(now)) {
+            return cached.results();
+        }
+        if (searchCache.size() > SEARCH_CACHE_MAX) {
+            searchCache.clear();
+        }
+        List<GameSearchResultDto> fresh = igdb.search(trimmed).stream()
+                .map(this::toSearchResult)
+                .toList();
+        searchCache.put(key, new CachedSearch(fresh, now));
+        return fresh;
+    }
+
+    /**
+     * Turns IGDB's platform slugs into one of our platform codes. The mapping
+     * lives in {@code game_platform.igdb_slug}, so a new console is an INSERT.
+     * A game on several platforms resolves to the first of ours that matches in
+     * display order, which is the one the user is most likely to mean.
+     */
+    private GameSearchResultDto toSearchResult(IgdbClient.IgdbGame game) {
+        String platformCode = platformRepository.findAllByOrderBySortOrderAsc().stream()
+                .filter(p -> p.getIgdbSlug() != null
+                        && game.platformSlugs().contains(p.getIgdbSlug()))
+                .map(GamePlatform::getCode)
+                .findFirst()
+                .orElse(null);
+        return new GameSearchResultDto(
+                game.id(), game.name(), game.releasedAt(), game.coverImageId(), platformCode);
+    }
+
+    private record CachedSearch(List<GameSearchResultDto> results, Instant fetchedAt) {}
 }

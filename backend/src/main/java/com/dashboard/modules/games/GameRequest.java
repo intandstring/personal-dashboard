@@ -16,5 +16,8 @@ public record GameRequest(
         @PositiveOrZero double hoursPlayed,
         LocalDate startedAt,
         LocalDate endedAt,
-        String notes) {
+        String notes,
+        Integer igdbId,
+        @Size(max = 64) String igdbCoverId,
+        LocalDate releasedAt) {
 }

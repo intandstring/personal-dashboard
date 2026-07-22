@@ -8,4 +8,7 @@ public interface GameRepository extends JpaRepository<Game, Long> {
     List<Game> findByStatusOrderByTitleAsc(String status);
 
     List<Game> findAllByOrderByTitleAsc();
+
+    /** Backs the "already in your library" check; see the partial unique index. */
+    boolean existsByIgdbId(Integer igdbId);
 }

@@ -34,7 +34,7 @@ class FlywayMigrationTest {
 
         var result = flyway.migrate();
         assertThat(result.success).isTrue();
-        assertThat(result.migrationsExecuted).isEqualTo(11);
+        assertThat(result.migrationsExecuted).isEqualTo(13);
 
         try (Connection conn = DriverManager.getConnection(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
@@ -47,7 +47,8 @@ class FlywayMigrationTest {
                     "dashboard_layout", "dashboard_pane", "workout", "game", "goal",
                     "goal_progress", "workout_type", "game_platform", "game_status", "goal_status",
                     "goal_subtask", "journal_entry", "budget_category", "budget_entry",
-                    "planner_category", "planner_event", "link", "tag", "link_tag");
+                    "planner_category", "planner_event", "link", "tag", "link_tag",
+                    "watch_status", "watch_item");
 
             // One pane is seeded so existing widgets have a home after backfill.
             assertThat(count(conn, "dashboard_pane")).isEqualTo(1);
@@ -57,24 +58,48 @@ class FlywayMigrationTest {
             assertThat(count(conn, "goal_status")).isEqualTo(3);
             assertThat(count(conn, "budget_category")).isEqualTo(8);
             assertThat(count(conn, "planner_category")).isEqualTo(5);
+            assertThat(count(conn, "watch_status")).isEqualTo(4);
 
             // Exactly the two "ended" statuses name an end date; the rest have none.
-            assertThat(endDateLabels(conn)).containsExactlyInAnyOrderEntriesOf(Map.of(
+            assertThat(endDateLabels(conn, "game_status")).containsExactlyInAnyOrderEntriesOf(Map.of(
                     "PLAYING", "", "BACKLOG", "", "FINISHED", "Finished", "DROPPED", "Dropped"));
+            // Watch statuses follow the same rule, with their own vocabulary.
+            assertThat(endDateLabels(conn, "watch_status")).containsExactlyInAnyOrderEntriesOf(
+                    Map.of("WATCHING", "", "WATCHLIST", "",
+                            "FINISHED", "Finished", "DROPPED", "Dropped"));
+
+            // Every platform we can map to IGDB carries its slug; the mapping is
+            // data so search can pre-select a platform without a code change.
+            assertThat(igdbSlugs(conn)).containsExactlyInAnyOrderEntriesOf(Map.of(
+                    "PC", "win", "PS5", "ps5", "XBOX", "series-x-s",
+                    "SWITCH_2", "switch-2", "QUEST_3", "meta-quest-3"));
         }
     }
 
-    /** Reads game_status end-date labels, using "" for the NULL (no end date) case. */
-    private Map<String, String> endDateLabels(Connection conn) throws Exception {
+    /** Reads a status table's end-date labels, using "" for the NULL (no end date) case. */
+    private Map<String, String> endDateLabels(Connection conn, String table) throws Exception {
         Map<String, String> labels = new HashMap<>();
         try (Statement st = conn.createStatement();
-             ResultSet rs = st.executeQuery("select code, end_date_label from game_status")) {
+             ResultSet rs = st.executeQuery("select code, end_date_label from " + table)) {
             while (rs.next()) {
                 String label = rs.getString("end_date_label");
                 labels.put(rs.getString("code"), label == null ? "" : label);
             }
         }
         return labels;
+    }
+
+    /** Reads the platform → IGDB slug mapping, skipping rows with no slug. */
+    private Map<String, String> igdbSlugs(Connection conn) throws Exception {
+        Map<String, String> slugs = new HashMap<>();
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery(
+                     "select code, igdb_slug from game_platform where igdb_slug is not null")) {
+            while (rs.next()) {
+                slugs.put(rs.getString("code"), rs.getString("igdb_slug"));
+            }
+        }
+        return slugs;
     }
 
     /** The lookup tables are the source of truth: the FK must reject unknown codes. */

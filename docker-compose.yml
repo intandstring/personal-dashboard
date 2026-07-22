@@ -48,6 +48,12 @@ services:
       DB_NAME: ${DB_NAME}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
+      # Optional metadata-lookup credentials. Defaulted to empty so the stack
+      # starts without them; the search endpoints then answer 503 while every
+      # other endpoint works. See .env.example.
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+      IGDB_CLIENT_ID: ${IGDB_CLIENT_ID:-}
+      IGDB_CLIENT_SECRET: ${IGDB_CLIENT_SECRET:-}
     ports:
       - "8080:8080"
     depends_on:

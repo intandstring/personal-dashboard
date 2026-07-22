@@ -7,3 +7,16 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+
+# Metadata lookup. Credentials are optional: blank means the matching search
+# endpoint answers 503 (NotConfiguredException) and nothing else is affected.
+# Base URLs are properties so tests can point at a stub, as weather.* does.
+tmdb:
+  api-key: ${TMDB_API_KEY:}
+  base-url: https://api.themoviedb.org
+
+igdb:
+  client-id: ${IGDB_CLIENT_ID:}
+  client-secret: ${IGDB_CLIENT_SECRET:}
+  base-url: https://api.igdb.com
+  token-url: https://id.twitch.tv

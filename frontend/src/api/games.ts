@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
-import type { Game, GameRequest, GameStatus, GameStatusValue } from "./types/games";
+import type {
+  Game,
+  GameRequest,
+  GameSearchResult,
+  GameStatus,
+  GameStatusValue,
+} from "./types/games";
 import type { LookupValue } from "./types/lookup";
 
 const GAMES_KEY = ["games"];
@@ -27,6 +33,27 @@ export function useGames(status?: GameStatus) {
   return useQuery({
     queryKey: [...GAMES_KEY, status ?? "all"],
     queryFn: () => api<Game[]>(`/api/games${status ? `?status=${status}` : ""}`),
+  });
+}
+
+/**
+ * IGDB catalogue search for the Add-game dialog. The caller debounces; this
+ * only fires at 2+ characters (the backend rejects shorter queries anyway).
+ * The backend caches upstream results for 10 minutes, so matching staleTime
+ * here keeps a re-typed query from even reaching our own API.
+ *
+ * `retry: false` matters: with no IGDB credentials this answers 503 every
+ * time, and retrying would just delay showing the user what's missing.
+ */
+export function useGameSearch(query: string) {
+  const trimmed = query.trim();
+  return useQuery({
+    queryKey: ["game-search", trimmed],
+    queryFn: () =>
+      api<GameSearchResult[]>(`/api/games/search?query=${encodeURIComponent(trimmed)}`),
+    enabled: trimmed.length >= 2,
+    staleTime: 10 * 60 * 1000,
+    retry: false,
   });
 }
 
@@ -71,5 +98,8 @@ export function gameToRequest(game: Game): GameRequest {
     startedAt: game.startedAt,
     endedAt: game.endedAt,
     notes: game.notes,
+    igdbId: game.igdbId,
+    igdbCoverId: game.igdbCoverId,
+    releasedAt: game.releasedAt,
   };
 }

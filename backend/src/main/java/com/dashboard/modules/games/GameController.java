@@ -40,6 +40,11 @@ public class GameController {
         return gameService.listStatuses();
     }
 
+    @GetMapping("/search")
+    public List<GameSearchResultDto> search(@RequestParam String query) {
+        return gameService.search(query);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public GameDto create(@RequestBody @Valid GameRequest request) {
