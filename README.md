@@ -38,6 +38,8 @@ scripts/restore.sh backups/<any-dump>.dump       # replaces current data (asks f
 
 The dumps live on the same disk as the database — copy `backups/` off-machine occasionally for disk-failure protection.
 
+**Running it on a Raspberry Pi** (or any always-on box): see [DEPLOY.md](DEPLOY.md) — the same compose stack, plus how to ship images from an Apple Silicon Mac via GHCR and how to reach it safely over Tailscale.
+
 ## Local development
 
 Run Postgres (the compose service works fine):
