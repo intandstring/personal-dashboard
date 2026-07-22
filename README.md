@@ -1,6 +1,6 @@
 # Personal Dashboard
 
-A modular personal dashboard: draggable/resizable widgets for fitness (workout calendar), games (library + now playing), goals (progress bars, checklists + trend charts), a Markdown journal, a budget tracker (income/expense list + category pie), a 3-day weather forecast, and a planner (month calendar + a "Today" schedule). Layout and data persist in PostgreSQL.
+A modular personal dashboard: draggable/resizable widgets for fitness (workout calendar), games (library + now playing), goals (progress bars, checklists + trend charts), a Markdown journal, a budget tracker (income/expense list + category pie), a 3-day weather forecast, a planner (month calendar + a "Today" schedule), and a tagged links list. Layout and data persist in PostgreSQL.
 
 ## Stack
 
@@ -79,6 +79,7 @@ backend/
       budget/        income/expense tracking            (/api/budget)
       weather/       Open-Meteo forecast proxy          (/api/weather)
       planner/       events + today schedule            (/api/planner)
+      links/         tagged bookmarks                   (/api/links, /api/tags)
   src/main/resources/db/migration/   Flyway: V1__core_init.sql, V2__fitness_init.sql, …
 frontend/
   src/api/           fetch client, TanStack Query hooks, types mirroring backend DTOs
@@ -102,6 +103,8 @@ Principles: feature modules are isolated (`core` is the only shared package); al
 **The budget is a month at a time.** Entries carry a category from the `budget_category` lookup, whose rows own the rules: `is_income` decides whether an amount adds or spends (amounts are always stored positive), and `color` names the pie's palette slot for that category — a CSS variable pair validated for colour-vision safety and contrast on both themes, so adding a category is an `INSERT` naming a free slot. The widget toggles between the entry list and an expenses-by-category donut; past six slices the tail folds into a neutral "Other".
 
 **Planning is two widgets over one module.** The Planner is a month calendar (FullCalendar, like fitness): "+ New event" in its toolbar adds, clicking a chip edits, dragging a chip moves it; the Today widget is the same data filtered to today — all-day items pinned first, then timed rows around a "now" divider that dims what's already passed. Events are single-day: an **All day** checkbox (default on) disables and clears the time fields, otherwise a timed event takes a start and optional end as **24-hour text** (`14:30`; the native time picker was dropped because its AM/PM invited backwards ranges). All-day stores null times; an end needs a start and must follow it, enforced in the dialog, the service, and a DB check. No recurrence yet. Categories live in the `planner_category` lookup and own their color: a named slot in the shared `--palette-*` variable pairs (`src/lib/palette.ts`), the same validated set the budget pie uses — chips render as solid fills of that color with per-slot ink measured for contrast, so color follows the entity and a new category is an `INSERT` naming a free slot.
+
+**Links are tagged bookmarks.** Each link is a name, the URL, and an optional one-line description, and carries any number of **freeform tags**: type a name in the form and a new tag is created, an existing one reused — matched **case-insensitively**, so "Design" and "design" are one tag. A tag owns its color, auto-assigned from the shared `--palette-*` slots (the same validated set the budget pie and planner chips use) as it is created, so chips stay consistent everywhere. The tag bar above the list filters it: clicking several tags **narrows** to links carrying all of them. Tags are never auto-deleted (a tag keeps its color and stays reusable), so the filter bar is built from tags actually in use while the form's autocomplete offers the full set. **A stored URL is always `http(s)`** — a bare `example.com` is saved as `https://example.com`, and anything that isn't a real web address is refused with a 400, so a link can never smuggle a `javascript:` scheme into the anchor the widget renders (which also opens with `target="_blank" rel="noopener noreferrer"`).
 
 **External APIs go through the backend.** The weather widget shows a 3-day forecast (today + 2, °C) fed by [Open-Meteo](https://open-meteo.com), but the browser only ever calls `/api/weather/…` — the `weather` module proxies the upstream with Spring's `RestClient`, caches forecasts server-side for 15 minutes (every open browser shares one upstream call per city), and maps upstream failures to a 502 in the standard error JSON (`UpstreamException`). Open-Meteo needs no API key, but the pattern is what future integrations with secrets will copy. It is also the first module with **no database tables** — nothing to persist, so no Flyway migration. The chosen city is a per-browser preference in `localStorage`; pick it once via the widget's city search (Open-Meteo geocoding, also proxied).
 

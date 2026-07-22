@@ -34,7 +34,7 @@ class FlywayMigrationTest {
 
         var result = flyway.migrate();
         assertThat(result.success).isTrue();
-        assertThat(result.migrationsExecuted).isEqualTo(10);
+        assertThat(result.migrationsExecuted).isEqualTo(11);
 
         try (Connection conn = DriverManager.getConnection(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
@@ -47,7 +47,7 @@ class FlywayMigrationTest {
                     "dashboard_layout", "dashboard_pane", "workout", "game", "goal",
                     "goal_progress", "workout_type", "game_platform", "game_status", "goal_status",
                     "goal_subtask", "journal_entry", "budget_category", "budget_entry",
-                    "planner_category", "planner_event");
+                    "planner_category", "planner_event", "link", "tag", "link_tag");
 
             // One pane is seeded so existing widgets have a home after backfill.
             assertThat(count(conn, "dashboard_pane")).isEqualTo(1);

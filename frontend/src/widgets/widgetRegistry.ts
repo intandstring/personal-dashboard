@@ -8,6 +8,7 @@ import {
   Gamepad2,
   LineChart,
   Library,
+  Link2,
   NotebookPen,
   Sparkles,
   Target,
@@ -22,6 +23,7 @@ import { GoalDetailWidget } from "./GoalDetailWidget";
 import { GoalsWidget } from "./GoalsWidget";
 import { HelloWidget } from "./HelloWidget";
 import { JournalWidget } from "./JournalWidget";
+import { LinksWidget } from "./LinksWidget";
 import { NowPlayingWidget } from "./NowPlayingWidget";
 import { PlannerWidget } from "./PlannerWidget";
 import { TodayWidget } from "./TodayWidget";
@@ -105,6 +107,12 @@ export const widgetRegistry: Record<string, WidgetDefinition> = {
     title: "Weather",
     defaultSize: { w: 3, h: 3 },
     icon: CloudSun,
+  },
+  links: {
+    component: LinksWidget,
+    title: "Links",
+    defaultSize: { w: 4, h: 4 },
+    icon: Link2,
   },
   "goal-detail": {
     component: GoalDetailWidget,
