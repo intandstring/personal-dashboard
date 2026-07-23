@@ -52,6 +52,8 @@ services:
       # starts without them; the search endpoints then answer 503 while every
       # other endpoint works. See .env.example.
       TMDB_API_KEY: ${TMDB_API_KEY:-}
+      # Not a secret: region for the "where to watch" line. Defaults to US.
+      TMDB_REGION: ${TMDB_REGION:-US}
       IGDB_CLIENT_ID: ${IGDB_CLIENT_ID:-}
       IGDB_CLIENT_SECRET: ${IGDB_CLIENT_SECRET:-}
     ports:

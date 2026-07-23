@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.dashboard.core.error.UpstreamException;
+import com.dashboard.testsupport.StubHttpServer;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -14,6 +15,7 @@ class IgdbClientTest {
 
     private static final String TOKEN_PATH = "/oauth2/token";
     private static final String GAMES_PATH = "/v4/games";
+    private static final String TIME_TO_BEAT_PATH = "/v4/game_time_to_beats";
     private static final String TOKEN_OK = "{\"access_token\":\"abc\",\"expires_in\":5184000}";
 
     private static IgdbClient clientFor(StubHttpServer server) {
@@ -66,6 +68,59 @@ class IgdbClientTest {
             assertThat(game.releasedAt()).isEqualTo(LocalDate.of(2017, 2, 24));
             assertThat(game.coverImageId()).isEqualTo("co1rgi");
             assertThat(game.platformSlugs()).containsExactly("win", "switch");
+        }
+    }
+
+    @Test
+    void mapsRatingAndFirstDeveloper() throws IOException {
+        try (StubHttpServer server = new StubHttpServer()) {
+            server.enqueue(TOKEN_PATH, 200, TOKEN_OK);
+            // Two involved companies; only the one flagged developer counts, and
+            // the publisher is ignored.
+            server.enqueue(GAMES_PATH, 200, """
+                    [{"id":1905,"name":"Hollow Knight","aggregated_rating":88.5,
+                      "involved_companies":[
+                        {"company":{"name":"Team Cherry"},"developer":true},
+                        {"company":{"name":"A Publisher"},"developer":false}]}]
+                    """);
+
+            IgdbClient.IgdbGame game = clientFor(server).search("hollow").get(0);
+
+            assertThat(game.aggregatedRating()).isEqualTo(88.5);
+            assertThat(game.developer()).isEqualTo("Team Cherry");
+        }
+    }
+
+    @Test
+    void timeToBeatConvertsSecondsToWholeHours() throws IOException {
+        try (StubHttpServer server = new StubHttpServer()) {
+            server.enqueue(TOKEN_PATH, 200, TOKEN_OK);
+            // 97200s = 27h exactly.
+            server.enqueue(TIME_TO_BEAT_PATH, 200, "[{\"normally\":97200}]");
+
+            assertThat(clientFor(server).timeToBeat(1905)).isEqualTo(27);
+        }
+    }
+
+    /** No figure is normal for many games — best-effort means null, not a throw. */
+    @Test
+    void timeToBeatIsNullWhenIgdbHasNoFigure() throws IOException {
+        try (StubHttpServer server = new StubHttpServer()) {
+            server.enqueue(TOKEN_PATH, 200, TOKEN_OK);
+            server.enqueue(TIME_TO_BEAT_PATH, 200, "[]");
+
+            assertThat(clientFor(server).timeToBeat(1905)).isNull();
+        }
+    }
+
+    /** A time-to-beat lookup that errors must not break the pick — just null. */
+    @Test
+    void timeToBeatSwallowsUpstreamErrors() throws IOException {
+        try (StubHttpServer server = new StubHttpServer()) {
+            server.enqueue(TOKEN_PATH, 200, TOKEN_OK);
+            server.enqueue(TIME_TO_BEAT_PATH, 500, "{}");
+
+            assertThat(clientFor(server).timeToBeat(1905)).isNull();
         }
     }
 

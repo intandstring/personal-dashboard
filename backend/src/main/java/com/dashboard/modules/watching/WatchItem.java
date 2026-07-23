@@ -7,6 +7,9 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import java.util.Map;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "watch_item")
@@ -51,6 +54,10 @@ public class WatchItem {
 
     private Integer rating;
 
+    /** TMDB community score, 0–10; distinct from the user's own rating above. */
+    @Column(name = "tmdb_rating")
+    private Double tmdbRating;
+
     /** Series progress; always null on a film (DB check constraint). */
     private Integer season;
 
@@ -59,6 +66,15 @@ public class WatchItem {
     /** From TMDB, for context next to the current season. */
     @Column(name = "total_seasons")
     private Integer totalSeasons;
+
+    /**
+     * season_number -> episode_count, from TMDB. Stored as JSONB so the widget
+     * can show "E5 of 10" and roll {@code +1} into the next season without a
+     * fresh lookup. Null for a hand-typed show whose seasons we never fetched.
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "season_episode_counts", columnDefinition = "jsonb")
+    private Map<Integer, Integer> seasonEpisodeCounts;
 
     @Column(name = "started_at")
     private LocalDate startedAt;
@@ -75,13 +91,14 @@ public class WatchItem {
 
     public WatchItem(String title, String mediaType, String status, Integer tmdbId,
                      String posterPath, Integer releaseYear, String overview, Integer rating,
-                     Integer season, Integer episode, Integer totalSeasons,
+                     Double tmdbRating, Integer season, Integer episode, Integer totalSeasons,
+                     Map<Integer, Integer> seasonEpisodeCounts,
                      LocalDate startedAt, LocalDate endedAt, String notes) {
         this.title = title;
         this.mediaType = mediaType;
         this.tmdbId = tmdbId;
-        apply(status, posterPath, releaseYear, overview, rating,
-                season, episode, totalSeasons, startedAt, endedAt, notes);
+        apply(status, posterPath, releaseYear, overview, rating, tmdbRating,
+                season, episode, totalSeasons, seasonEpisodeCounts, startedAt, endedAt, notes);
     }
 
     /**
@@ -90,24 +107,28 @@ public class WatchItem {
      * different title is an add-and-delete, not an edit.
      */
     public void update(String title, String status, String posterPath, Integer releaseYear,
-                       String overview, Integer rating, Integer season, Integer episode,
-                       Integer totalSeasons, LocalDate startedAt, LocalDate endedAt, String notes) {
+                       String overview, Integer rating, Double tmdbRating, Integer season,
+                       Integer episode, Integer totalSeasons, Map<Integer, Integer> seasonEpisodeCounts,
+                       LocalDate startedAt, LocalDate endedAt, String notes) {
         this.title = title;
-        apply(status, posterPath, releaseYear, overview, rating,
-                season, episode, totalSeasons, startedAt, endedAt, notes);
+        apply(status, posterPath, releaseYear, overview, rating, tmdbRating,
+                season, episode, totalSeasons, seasonEpisodeCounts, startedAt, endedAt, notes);
     }
 
     private void apply(String status, String posterPath, Integer releaseYear, String overview,
-                       Integer rating, Integer season, Integer episode, Integer totalSeasons,
+                       Integer rating, Double tmdbRating, Integer season, Integer episode,
+                       Integer totalSeasons, Map<Integer, Integer> seasonEpisodeCounts,
                        LocalDate startedAt, LocalDate endedAt, String notes) {
         this.status = status;
         this.posterPath = posterPath;
         this.releaseYear = releaseYear;
         this.overview = overview;
         this.rating = rating;
+        this.tmdbRating = tmdbRating;
         this.season = season;
         this.episode = episode;
         this.totalSeasons = totalSeasons;
+        this.seasonEpisodeCounts = seasonEpisodeCounts;
         this.startedAt = startedAt;
         this.endedAt = endedAt;
         this.notes = notes;
@@ -153,6 +174,10 @@ public class WatchItem {
         return rating;
     }
 
+    public Double getTmdbRating() {
+        return tmdbRating;
+    }
+
     public Integer getSeason() {
         return season;
     }
@@ -163,6 +188,10 @@ public class WatchItem {
 
     public Integer getTotalSeasons() {
         return totalSeasons;
+    }
+
+    public Map<Integer, Integer> getSeasonEpisodeCounts() {
+        return seasonEpisodeCounts;
     }
 
     public LocalDate getStartedAt() {

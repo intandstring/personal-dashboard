@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
+import java.util.Map;
 
 public record WatchItemRequest(
         @NotBlank @Size(max = 300) String title,
@@ -16,9 +17,13 @@ public record WatchItemRequest(
         Integer releaseYear,
         String overview,
         @Min(1) @Max(10) Integer rating,
+        // Not bean-validated: Double isn't supported by @Max, and this comes
+        // from our own TMDB lookup rather than user input.
+        Double tmdbRating,
         @PositiveOrZero Integer season,
         @PositiveOrZero Integer episode,
         @PositiveOrZero Integer totalSeasons,
+        Map<Integer, Integer> seasonEpisodeCounts,
         LocalDate startedAt,
         LocalDate endedAt,
         String notes) {

@@ -12,6 +12,7 @@ import com.dashboard.core.error.BadRequestException;
 import com.dashboard.core.error.NotConfiguredException;
 import com.dashboard.core.error.NotFoundException;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -30,7 +31,7 @@ class WatchingControllerTest {
 
     private final WatchItemDto series = new WatchItemDto(
             1L, "Severance", "TV", "WATCHING", 95396, "/abc.jpg", 2022, "Work-life balance.",
-            null, 2, 5, 2, null, null, null);
+            null, 8.4, 2, 5, 2, Map.of(1, 9, 2, 10), null, null, null);
 
     @Test
     void listFiltersByStatus() throws Exception {
@@ -41,7 +42,9 @@ class WatchingControllerTest {
                 .andExpect(jsonPath("$[0].title").value("Severance"))
                 .andExpect(jsonPath("$[0].mediaType").value("TV"))
                 .andExpect(jsonPath("$[0].season").value(2))
-                .andExpect(jsonPath("$[0].episode").value(5));
+                .andExpect(jsonPath("$[0].episode").value(5))
+                .andExpect(jsonPath("$[0].tmdbRating").value(8.4))
+                .andExpect(jsonPath("$[0].seasonEpisodeCounts.2").value(10));
     }
 
     @Test
@@ -105,13 +108,58 @@ class WatchingControllerTest {
     @Test
     void searchReturnsFilmsAndSeries() throws Exception {
         when(watchingService.search("severance")).thenReturn(List.of(
-                new MediaSearchResultDto(95396, "TV", "Severance", 2022, "/abc.jpg", "…")));
+                new MediaSearchResultDto(95396, "TV", "Severance", 2022, "/abc.jpg", "…", 8.4)));
 
         mockMvc.perform(get("/api/watching/search?query=severance"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].tmdbId").value(95396))
                 .andExpect(jsonPath("$[0].mediaType").value("TV"))
-                .andExpect(jsonPath("$[0].releaseYear").value(2022));
+                .andExpect(jsonPath("$[0].releaseYear").value(2022))
+                .andExpect(jsonPath("$[0].voteAverage").value(8.4));
+    }
+
+    @Test
+    void trendingReturnsTitles() throws Exception {
+        when(watchingService.trending()).thenReturn(List.of(
+                new MediaSearchResultDto(1, "MOVIE", "Dune", 2021, "/d.jpg", "…", 8.0)));
+
+        mockMvc.perform(get("/api/watching/trending"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Dune"))
+                .andExpect(jsonPath("$[0].mediaType").value("MOVIE"));
+    }
+
+    /** Trending needs a key just as search does: no key is a 503, not a 500. */
+    @Test
+    void trendingIsUnavailableWithoutAKey() throws Exception {
+        when(watchingService.trending())
+                .thenThrow(new NotConfiguredException("Title search needs a TMDB API key"));
+
+        mockMvc.perform(get("/api/watching/trending"))
+                .andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
+    void seasonsExposePerSeasonEpisodeCounts() throws Exception {
+        when(watchingService.seriesInfo(95396))
+                .thenReturn(new TmdbClient.SeriesInfo(2, Map.of(1, 9, 2, 10)));
+
+        mockMvc.perform(get("/api/watching/series/95396/seasons"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalSeasons").value(2))
+                .andExpect(jsonPath("$.episodeCounts.1").value(9))
+                .andExpect(jsonPath("$.episodeCounts.2").value(10));
+    }
+
+    @Test
+    void providersListStreamingServices() throws Exception {
+        when(watchingService.providers("TV", 95396))
+                .thenReturn(List.of(new WatchProviderDto("Apple TV+", "/apple.jpg")));
+
+        mockMvc.perform(get("/api/watching/TV/95396/providers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Apple TV+"))
+                .andExpect(jsonPath("$[0].logoPath").value("/apple.jpg"));
     }
 
     /** No TMDB key is a deployment choice, not a failure: 503, not 500. */

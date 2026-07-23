@@ -72,16 +72,18 @@ cp .env.example .env          # then edit: set a real DB_PASSWORD
 docker volume create personal-dashboard-pgdata
 ```
 
-`.env` also holds three **optional** credentials for metadata lookup. Leave them
-blank and everything works except the search boxes in the Watchlist and Game
-Library, which answer 503 naming the setting they need:
+`.env` also holds **optional** credentials for metadata lookup. Leave them blank
+and everything works except the search boxes in the Watchlist and Game Library,
+the Discover widget, and the "where to watch" line — all of which answer 503
+naming the setting they need:
 
 | Setting | Where to get it |
 |---|---|
-| `TMDB_API_KEY` | themoviedb.org → Settings → API → API Key (v3 auth). Free for non-commercial use. |
+| `TMDB_API_KEY` | themoviedb.org → Settings → API → API Key (v3 auth). Free for non-commercial use. Also powers the Discover (trending) widget and streaming-provider lookup. |
 | `IGDB_CLIENT_ID` / `IGDB_CLIENT_SECRET` | dev.twitch.tv/console/apps → register an application. IGDB authenticates through Twitch; the backend manages the token itself. |
+| `TMDB_REGION` | **Not a secret**, optional. Which country's streaming availability the "where to watch" line shows (an ISO code like `US`, `GB`, `DE`). Defaults to `US`. |
 
-They are secrets: they stay server-side and are never sent to the browser.
+The credentials are secrets: they stay server-side and are never sent to the browser.
 
 The volume is declared `external` in the compose file precisely so that
 `docker compose down -v` can never delete your data — which also means Compose
@@ -266,4 +268,5 @@ docker image prune -f
 | Stack does not return after reboot | `sudo systemctl enable docker`. |
 | Dashboard unreachable remotely | `tailscale status` on both devices. |
 | `denied` pulling from GHCR | Pi's token needs `read:packages`, and `docker login ghcr.io` must have been run. |
-| Title or game search returns 503 | `TMDB_API_KEY` / `IGDB_CLIENT_ID` + `IGDB_CLIENT_SECRET` missing from `.env`, or the stack not recreated since adding them (`docker compose up -d`). The message names the setting. |
+| Title/game search, the Discover widget, or "where to watch" returns 503 | `TMDB_API_KEY` / `IGDB_CLIENT_ID` + `IGDB_CLIENT_SECRET` missing from `.env`, or the stack not recreated since adding them (`docker compose up -d`). The message names the setting. |
+| "Where to watch" shows nothing for a title that does stream | It streams outside `TMDB_REGION` (default `US`), or only for rent/buy — the line shows subscription (flat-rate) providers only. Set `TMDB_REGION` to your country's ISO code. |

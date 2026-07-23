@@ -1,21 +1,24 @@
 import { useState } from "react";
+import { Star } from "lucide-react";
 import {
-  fetchSeasonCount,
+  fetchSeriesInfo,
   useCreateWatchItem,
   useDeleteWatchItem,
   useMediaSearch,
   useUpdateWatchItem,
+  useWatchProviders,
   useWatchStatuses,
 } from "@/api/watching";
 import type {
   MediaSearchResult,
   MediaType,
+  SeasonEpisodeCounts,
   WatchItem,
   WatchItemRequest,
 } from "@/api/types/watching";
 import { MEDIA_MOVIE, MEDIA_TV } from "@/api/types/watching";
 import { defaultCode } from "@/api/types/lookup";
-import { tmdbPoster } from "@/lib/artwork";
+import { tmdbPoster, tmdbProviderLogo } from "@/lib/artwork";
 import { MediaSearchPicker } from "@/components/MediaSearchPicker";
 import { Button } from "@/components/ui/button";
 import {
@@ -71,9 +74,11 @@ export function WatchItemDialog({
   const [releaseYear, setReleaseYear] = useState("");
   const [overview, setOverview] = useState<string | null>(null);
   const [rating, setRating] = useState("");
+  const [tmdbRating, setTmdbRating] = useState<number | null>(null);
   const [season, setSeason] = useState("");
   const [episode, setEpisode] = useState("");
   const [totalSeasons, setTotalSeasons] = useState<number | null>(null);
+  const [seasonEpisodeCounts, setSeasonEpisodeCounts] = useState<SeasonEpisodeCounts | null>(null);
   const [startedAt, setStartedAt] = useState("");
   const [endedAt, setEndedAt] = useState("");
   const [notes, setNotes] = useState("");
@@ -96,9 +101,11 @@ export function WatchItemDialog({
     setReleaseYear(numberValue(editing?.releaseYear ?? null));
     setOverview(editing?.overview ?? null);
     setRating(numberValue(editing?.rating ?? null));
+    setTmdbRating(editing?.tmdbRating ?? null);
     setSeason(numberValue(editing?.season ?? null));
     setEpisode(numberValue(editing?.episode ?? null));
     setTotalSeasons(editing?.totalSeasons ?? null);
+    setSeasonEpisodeCounts(editing?.seasonEpisodeCounts ?? null);
     setStartedAt(editing?.startedAt ?? "");
     setEndedAt(editing?.endedAt ?? "");
     setNotes(editing?.notes ?? "");
@@ -117,11 +124,17 @@ export function WatchItemDialog({
     setPosterPath(hit.posterPath ?? null);
     setReleaseYear(numberValue(hit.releaseYear ?? null));
     setOverview(hit.overview ?? null);
+    setTmdbRating(hit.voteAverage ?? null);
+    setTotalSeasons(null);
+    setSeasonEpisodeCounts(null);
     if (hit.mediaType === MEDIA_TV) {
-      setTotalSeasons(null);
-      fetchSeasonCount(hit.tmdbId).then(setTotalSeasons);
+      // Season count and per-season episode counts land slightly later; both
+      // are best-effort, so a failure just leaves them blank.
+      fetchSeriesInfo(hit.tmdbId).then((info) => {
+        setTotalSeasons(info.totalSeasons);
+        setSeasonEpisodeCounts(info.episodeCounts);
+      });
     } else {
-      setTotalSeasons(null);
       setSeason("");
       setEpisode("");
     }
@@ -135,12 +148,17 @@ export function WatchItemDialog({
       setSeason("");
       setEpisode("");
       setTotalSeasons(null);
+      setSeasonEpisodeCounts(null);
     }
   };
 
   const isSeries = mediaType === MEDIA_TV;
   const endDateLabel = (statuses ?? []).find((s) => s.code === status)?.endDateLabel;
   const pending = createItem.isPending || updateItem.isPending || deleteItem.isPending;
+
+  // Where it streams — only for a saved title with a TMDB identity, since
+  // availability is looked up by TMDB id. Best-effort: quiet when unconfigured.
+  const { data: providers } = useWatchProviders(editing?.mediaType, editing?.tmdbId ?? null);
 
   const save = () => {
     const request: WatchItemRequest = {
@@ -152,9 +170,11 @@ export function WatchItemDialog({
       releaseYear: parseNumber(releaseYear),
       overview,
       rating: parseNumber(rating),
+      tmdbRating,
       season: isSeries ? parseNumber(season) : null,
       episode: isSeries ? parseNumber(episode) : null,
       totalSeasons: isSeries ? totalSeasons : null,
+      seasonEpisodeCounts: isSeries ? seasonEpisodeCounts : null,
       startedAt: startedAt || null,
       // An end date only belongs on a status that names one.
       endedAt: endDateLabel ? endedAt || null : null,
@@ -270,6 +290,30 @@ export function WatchItemDialog({
             </div>
           </div>
 
+          {providers && providers.length > 0 && (
+            <div className="grid gap-1.5">
+              <Label>Where to watch</Label>
+              <div className="flex flex-wrap items-center gap-2">
+                {providers.map((p) => {
+                  const logo = tmdbProviderLogo(p.logoPath);
+                  return (
+                    <span
+                      key={p.name}
+                      className="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs"
+                      title={p.name}
+                    >
+                      {logo && (
+                        <img src={logo} alt="" className="size-4 rounded-sm object-cover" />
+                      )}
+                      {p.name}
+                    </span>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-muted-foreground">Streaming data from TMDB / JustWatch.</p>
+            </div>
+          )}
+
           {isSeries && (
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-2">
@@ -314,6 +358,13 @@ export function WatchItemDialog({
             <div className="grid gap-2">
               <Label htmlFor="watch-rating">
                 Rating<span className="font-normal text-muted-foreground"> — 1–10</span>
+                {tmdbRating != null && (
+                  <span className="inline-flex items-center gap-0.5 font-normal text-muted-foreground">
+                    {" · "}
+                    <Star className="size-3 fill-amber-400 text-amber-400" aria-hidden />
+                    {tmdbRating.toFixed(1)} TMDB
+                  </span>
+                )}
               </Label>
               <Input
                 id="watch-rating"

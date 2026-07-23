@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Pencil, Plus } from "lucide-react";
+import { Clock, Pencil, Plus, Star } from "lucide-react";
 import {
+  fetchTimeToBeat,
   useCreateGame,
   useDeleteGame,
   useGamePlatforms,
@@ -285,6 +286,14 @@ export function GameLibraryWidget() {
                     )}
                     <div className="min-w-0">
                       <div className="truncate font-medium">{game.title}</div>
+                      {/* Developer sits under the title in the wide view, where
+                          there's no column for it; the compact view folds it in
+                          with everything else below. */}
+                      {game.developer && (
+                        <div className="hidden truncate text-xs text-muted-foreground @xl:block">
+                          {game.developer}
+                        </div>
+                      )}
                       <div className="truncate text-xs text-muted-foreground @xl:hidden">
                         <CompactMeta game={game} platforms={platforms} statuses={statuses} />
                       </div>
@@ -434,6 +443,7 @@ function CompactMeta({
   statuses?: GameStatusValue[];
 }) {
   const parts: string[] = [];
+  if (game.developer) parts.push(game.developer);
   if (game.platform) {
     parts.push((platforms ?? []).find((p) => p.code === game.platform)?.label ?? game.platform);
   }
@@ -482,6 +492,9 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
   const [igdbId, setIgdbId] = useState<number | null>(null);
   const [igdbCoverId, setIgdbCoverId] = useState<string | null>(null);
   const [releasedAt, setReleasedAt] = useState<string | null>(null);
+  const [igdbRating, setIgdbRating] = useState<number | null>(null);
+  const [developer, setDeveloper] = useState<string | null>(null);
+  const [hoursToBeat, setHoursToBeat] = useState<number | null>(null);
 
   const [query, setQuery] = useState("");
   const { data: searchResults, isFetching: searching, error: searchError } = useGameSearch(query);
@@ -505,6 +518,9 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
     setIgdbId(editing?.igdbId ?? null);
     setIgdbCoverId(editing?.igdbCoverId ?? null);
     setReleasedAt(editing?.releasedAt ?? null);
+    setIgdbRating(editing?.igdbRating ?? null);
+    setDeveloper(editing?.developer ?? null);
+    setHoursToBeat(editing?.hoursToBeat ?? null);
     setQuery("");
   }
 
@@ -518,7 +534,13 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
     setIgdbId(hit.igdbId);
     setIgdbCoverId(hit.coverImageId ?? null);
     setReleasedAt(hit.releasedAt ?? null);
+    setIgdbRating(hit.igdbRating ?? null);
+    setDeveloper(hit.developer ?? null);
     if (hit.platformCode) setPlatform(hit.platformCode);
+    // Time-to-beat is a second IGDB call, made only for the picked game; it
+    // lands slightly later and is best-effort, so a miss just leaves it blank.
+    setHoursToBeat(null);
+    fetchTimeToBeat(hit.igdbId).then(setHoursToBeat);
   };
 
   const save = () => {
@@ -535,6 +557,9 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
       igdbId,
       igdbCoverId,
       releasedAt,
+      igdbRating,
+      developer,
+      hoursToBeat,
     };
     const action = editing
       ? updateGame.mutateAsync({ id: editing.id, request })
@@ -589,6 +614,23 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
             <div className="grid min-w-0 flex-1 gap-2">
               <Label htmlFor="game-title">Title</Label>
               <Input id="game-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+              {/* Read-only IGDB metadata, shown only when the pick supplied it. */}
+              {(developer || igdbRating != null || hoursToBeat != null) && (
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                  {developer && <span className="truncate">{developer}</span>}
+                  {igdbRating != null && (
+                    <span className="inline-flex items-center gap-0.5">
+                      <Star className="size-3 fill-amber-400 text-amber-400" aria-hidden />
+                      {Math.round(igdbRating)}/100
+                    </span>
+                  )}
+                  {hoursToBeat != null && (
+                    <span className="inline-flex items-center gap-0.5">
+                      <Clock className="size-3" aria-hidden />~{hoursToBeat}h to beat
+                    </span>
+                  )}
+                </p>
+              )}
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">

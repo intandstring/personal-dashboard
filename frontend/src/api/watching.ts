@@ -2,8 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 import type {
   MediaSearchResult,
+  MediaType,
+  SeriesInfo,
   WatchItem,
   WatchItemRequest,
+  WatchProvider,
   WatchStatus,
   WatchStatusValue,
 } from "./types/watching";
@@ -47,15 +50,42 @@ export function useMediaSearch(query: string) {
   });
 }
 
-/** Season count for a picked series; best-effort, so failures are swallowed. */
-export async function fetchSeasonCount(tmdbId: number): Promise<number | null> {
+/**
+ * This week's trending films and series for the Discovery widget. `retry: false`
+ * for the same reason as search: no key means a 503 worth showing at once.
+ */
+export function useTrending() {
+  return useQuery({
+    queryKey: ["watching-trending"],
+    queryFn: () => api<MediaSearchResult[]>("/api/watching/trending"),
+    staleTime: 60 * 60 * 1000,
+    retry: false,
+  });
+}
+
+/**
+ * Where a title streams, in the server's configured region. Only enabled for a
+ * saved item with a TMDB id; best-effort, so it stays quiet when unconfigured.
+ */
+export function useWatchProviders(mediaType: MediaType | undefined, tmdbId: number | null) {
+  return useQuery({
+    queryKey: ["watch-providers", mediaType, tmdbId],
+    queryFn: () => api<WatchProvider[]>(`/api/watching/${mediaType}/${tmdbId}/providers`),
+    enabled: !!mediaType && tmdbId != null,
+    staleTime: 60 * 60 * 1000,
+    retry: false,
+  });
+}
+
+/**
+ * Season count and per-season episode counts for a picked series; best-effort,
+ * so failures fall back to "unknown" rather than blocking the pick.
+ */
+export async function fetchSeriesInfo(tmdbId: number): Promise<SeriesInfo> {
   try {
-    const result = await api<{ totalSeasons: number | null }>(
-      `/api/watching/series/${tmdbId}/seasons`,
-    );
-    return result.totalSeasons ?? null;
+    return await api<SeriesInfo>(`/api/watching/series/${tmdbId}/seasons`);
   } catch {
-    return null;
+    return { totalSeasons: null, episodeCounts: {} };
   }
 }
 
@@ -100,9 +130,11 @@ export function watchItemToRequest(item: WatchItem): WatchItemRequest {
     releaseYear: item.releaseYear,
     overview: item.overview,
     rating: item.rating,
+    tmdbRating: item.tmdbRating,
     season: item.season,
     episode: item.episode,
     totalSeasons: item.totalSeasons,
+    seasonEpisodeCounts: item.seasonEpisodeCounts,
     startedAt: item.startedAt,
     endedAt: item.endedAt,
     notes: item.notes,

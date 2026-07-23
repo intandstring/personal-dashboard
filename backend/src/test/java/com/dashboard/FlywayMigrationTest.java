@@ -34,7 +34,7 @@ class FlywayMigrationTest {
 
         var result = flyway.migrate();
         assertThat(result.success).isTrue();
-        assertThat(result.migrationsExecuted).isEqualTo(13);
+        assertThat(result.migrationsExecuted).isEqualTo(15);
 
         try (Connection conn = DriverManager.getConnection(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
@@ -73,7 +73,24 @@ class FlywayMigrationTest {
             assertThat(igdbSlugs(conn)).containsExactlyInAnyOrderEntriesOf(Map.of(
                     "PC", "win", "PS5", "ps5", "XBOX", "series-x-s",
                     "SWITCH_2", "switch-2", "QUEST_3", "meta-quest-3"));
+
+            // The enrichment columns (V14/V15) landed on their tables.
+            assertThat(columns(conn, "watch_item"))
+                    .contains("tmdb_rating", "season_episode_counts");
+            assertThat(columns(conn, "game"))
+                    .contains("igdb_rating", "developer", "hours_to_beat");
         }
+    }
+
+    /** The column names present on a table. */
+    private List<String> columns(Connection conn, String table) throws SQLException {
+        List<String> names = new ArrayList<>();
+        try (ResultSet rs = conn.getMetaData().getColumns(null, "public", table, "%")) {
+            while (rs.next()) {
+                names.add(rs.getString("COLUMN_NAME"));
+            }
+        }
+        return names;
     }
 
     /** Reads a status table's end-date labels, using "" for the NULL (no end date) case. */

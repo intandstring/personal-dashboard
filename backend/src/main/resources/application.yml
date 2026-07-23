@@ -14,6 +14,8 @@ spring:
 tmdb:
   api-key: ${TMDB_API_KEY:}
   base-url: https://api.themoviedb.org
+  # Country whose streaming availability the "where to watch" line shows.
+  region: ${TMDB_REGION:US}
 
 igdb:
   client-id: ${IGDB_CLIENT_ID:}

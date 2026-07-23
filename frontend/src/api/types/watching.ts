@@ -13,6 +13,9 @@ export const MEDIA_MOVIE = "MOVIE";
 export const MEDIA_TV = "TV";
 export type MediaType = typeof MEDIA_MOVIE | typeof MEDIA_TV;
 
+/** season number -> episode count, from TMDB; drives "E5 of 10" and rollover. */
+export type SeasonEpisodeCounts = Record<number, number>;
+
 export interface WatchItem {
   id: number;
   title: string;
@@ -23,9 +26,12 @@ export interface WatchItem {
   releaseYear: number | null;
   overview: string | null;
   rating: number | null;
+  /** TMDB community score 0–10; distinct from the user's own rating. */
+  tmdbRating: number | null;
   season: number | null;
   episode: number | null;
   totalSeasons: number | null;
+  seasonEpisodeCounts: SeasonEpisodeCounts | null;
   startedAt: string | null;
   endedAt: string | null;
   notes: string | null;
@@ -40,9 +46,11 @@ export interface WatchItemRequest {
   releaseYear?: number | null;
   overview?: string | null;
   rating?: number | null;
+  tmdbRating?: number | null;
   season?: number | null;
   episode?: number | null;
   totalSeasons?: number | null;
+  seasonEpisodeCounts?: SeasonEpisodeCounts | null;
   startedAt?: string | null;
   endedAt?: string | null;
   notes?: string | null;
@@ -56,6 +64,20 @@ export interface MediaSearchResult {
   releaseYear?: number;
   posterPath?: string;
   overview?: string;
+  /** TMDB community score 0–10; absent when the title is unrated. */
+  voteAverage?: number;
+}
+
+/** Season count plus per-season episode counts for a picked series. */
+export interface SeriesInfo {
+  totalSeasons: number | null;
+  episodeCounts: SeasonEpisodeCounts;
+}
+
+/** One streaming service a title is available on, for "where to watch". */
+export interface WatchProvider {
+  name: string;
+  logoPath?: string;
 }
 
 /** Items in this status are the ones showing episode progress. */

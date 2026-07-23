@@ -1,4 +1,4 @@
-package com.dashboard.modules.games;
+package com.dashboard.testsupport;
 
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -11,19 +11,19 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
- * A throwaway HTTP server on a random port, so the IGDB tests exercise the real
- * {@code RestClient} — headers, a text/plain body, the 401 path — rather than a
- * mock of it. Responses are queued per path and recorded on the way in.
+ * A throwaway HTTP server on a random port, so the upstream-client tests exercise
+ * the real {@code RestClient} — headers, request bodies, the 401 path — rather
+ * than a mock of it. Responses are queued per path and recorded on the way in.
  *
- * <p>The JDK's built-in server keeps this dependency-free; the alternative,
- * {@code MockRestServiceServer}, would mean injecting a builder into the
- * production classes purely for testability.
+ * <p>Shared by the IGDB and TMDB client tests. The JDK's built-in server keeps
+ * this dependency-free; the alternative, {@code MockRestServiceServer}, would
+ * mean injecting a builder into the production classes purely for testability.
  */
-final class StubHttpServer implements AutoCloseable {
+public final class StubHttpServer implements AutoCloseable {
 
     /** One received request, kept so tests can assert on what was sent. */
-    record Received(String method, String path, String body, String authorization,
-                    String clientId) {}
+    public record Received(String method, String path, String body, String authorization,
+                           String clientId) {}
 
     private final HttpServer server;
     private final List<Received> received = new ArrayList<>();
@@ -31,7 +31,7 @@ final class StubHttpServer implements AutoCloseable {
 
     private record Response(int status, String body) {}
 
-    StubHttpServer() throws IOException {
+    public StubHttpServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
             String path = exchange.getRequestURI().getPath();
@@ -64,24 +64,24 @@ final class StubHttpServer implements AutoCloseable {
     }
 
     /** Queues one response for a path; the final one queued repeats forever. */
-    void enqueue(String path, int status, String body) {
+    public void enqueue(String path, int status, String body) {
         synchronized (responses) {
             responses.computeIfAbsent(path, k -> new ConcurrentLinkedQueue<>())
                     .add(new Response(status, body));
         }
     }
 
-    String baseUrl() {
+    public String baseUrl() {
         return "http://127.0.0.1:" + server.getAddress().getPort();
     }
 
-    List<Received> received() {
+    public List<Received> received() {
         synchronized (received) {
             return List.copyOf(received);
         }
     }
 
-    List<Received> receivedFor(String path) {
+    public List<Received> receivedFor(String path) {
         return received().stream().filter(r -> r.path().equals(path)).toList();
     }
 

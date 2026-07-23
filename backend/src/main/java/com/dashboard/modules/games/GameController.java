@@ -45,6 +45,17 @@ public class GameController {
         return gameService.search(query);
     }
 
+    /**
+     * Time-to-beat for a picked game; its own call so search stays one request.
+     * A record rather than a Map because IGDB may have no figure (null).
+     */
+    @GetMapping("/time-to-beat/{igdbId}")
+    public TimeToBeatDto timeToBeat(@PathVariable int igdbId) {
+        return new TimeToBeatDto(gameService.timeToBeat(igdbId));
+    }
+
+    public record TimeToBeatDto(Integer hoursToBeat) {}
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public GameDto create(@RequestBody @Valid GameRequest request) {
