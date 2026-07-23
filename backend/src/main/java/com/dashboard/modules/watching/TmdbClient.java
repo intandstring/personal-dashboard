@@ -5,7 +5,9 @@ import com.dashboard.core.error.UpstreamException;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -63,8 +65,32 @@ public class TmdbClient {
         } catch (RestClientException e) {
             throw new UpstreamException("Title search is unavailable", e);
         }
+        return toResults(response, "Title search returned an unexpected response");
+    }
+
+    /**
+     * What's popular this week, films and series together — the Discovery
+     * widget's feed. Same normalised shape as {@link #search}, people removed.
+     */
+    public List<MediaSearchResultDto> trending() {
+        requireConfigured();
+        MultiSearchResponse response;
+        try {
+            response = client.get()
+                    .uri(uri -> uri.path("/3/trending/all/week")
+                            .queryParam("api_key", apiKey)
+                            .build())
+                    .retrieve()
+                    .body(MultiSearchResponse.class);
+        } catch (RestClientException e) {
+            throw new UpstreamException("Trending is unavailable", e);
+        }
+        return toResults(response, "Trending returned an unexpected response");
+    }
+
+    private static List<MediaSearchResultDto> toResults(MultiSearchResponse response, String onNull) {
         if (response == null || response.results() == null) {
-            throw new UpstreamException("Title search returned an unexpected response", null);
+            throw new UpstreamException(onNull, null);
         }
         List<MediaSearchResultDto> results = new ArrayList<>();
         for (MultiSearchResponse.Result raw : response.results()) {
@@ -77,10 +103,12 @@ public class TmdbClient {
     }
 
     /**
-     * Season count for a series, so a newly added show can display "S1 of 4"
-     * without a second round trip from the browser.
+     * Season count plus the per-season episode counts for a series, both from
+     * the one {@code /tv/{id}} response, so a freshly picked show can display
+     * "S1 of 4" and later roll "+1 episode" into the next season without asking
+     * TMDB again. Specials (season 0) are dropped — they aren't part of the run.
      */
-    public Integer seasonCount(int tmdbId) {
+    public SeriesInfo seriesInfo(int tmdbId) {
         requireConfigured();
         TvDetailsResponse response;
         try {
@@ -93,7 +121,52 @@ public class TmdbClient {
         } catch (RestClientException e) {
             throw new UpstreamException("Series lookup is unavailable", e);
         }
-        return response == null ? null : response.numberOfSeasons();
+        if (response == null) {
+            return new SeriesInfo(null, Map.of());
+        }
+        Map<Integer, Integer> counts = new LinkedHashMap<>();
+        if (response.seasons() != null) {
+            for (TvDetailsResponse.Season season : response.seasons()) {
+                if (season.seasonNumber() != null && season.seasonNumber() > 0
+                        && season.episodeCount() != null && season.episodeCount() > 0) {
+                    counts.put(season.seasonNumber(), season.episodeCount());
+                }
+            }
+        }
+        return new SeriesInfo(response.numberOfSeasons(), counts);
+    }
+
+    /**
+     * Where a title streams in the given region, from TMDB's JustWatch feed.
+     * Only flat-rate (subscription) providers — rent/buy is a different question
+     * than "what can I put on tonight". Availability is region-specific and
+     * changes constantly, which is why the caller fetches it live rather than
+     * storing it.
+     */
+    public List<WatchProviderDto> watchProviders(String mediaType, int tmdbId, String region) {
+        requireConfigured();
+        String path = WatchItem.MOVIE.equals(mediaType) ? "movie" : "tv";
+        ProvidersResponse response;
+        try {
+            response = client.get()
+                    .uri(uri -> uri.path("/3/{type}/{id}/watch/providers")
+                            .queryParam("api_key", apiKey)
+                            .build(path, tmdbId))
+                    .retrieve()
+                    .body(ProvidersResponse.class);
+        } catch (RestClientException e) {
+            throw new UpstreamException("Watch providers are unavailable", e);
+        }
+        if (response == null || response.results() == null) {
+            return List.of();
+        }
+        ProvidersResponse.Region regional = response.results().get(region);
+        if (regional == null || regional.flatrate() == null) {
+            return List.of();
+        }
+        return regional.flatrate().stream()
+                .map(p -> new WatchProviderDto(p.providerName(), p.logoPath()))
+                .toList();
     }
 
     /** Returns null for anything that isn't a film or a series (i.e. people). */
@@ -117,7 +190,9 @@ public class TmdbClient {
                 title,
                 year(isMovie ? raw.releaseDate() : raw.firstAirDate()),
                 raw.posterPath(),
-                raw.overview());
+                raw.overview(),
+                // A title with no votes yet reports 0.0; treat that as "no score".
+                raw.voteAverage() == null || raw.voteAverage() == 0.0 ? null : raw.voteAverage());
     }
 
     /**
@@ -135,7 +210,10 @@ public class TmdbClient {
         }
     }
 
-    // Raw upstream shapes, flattened in toDto.
+    /** Season count and per-season episode counts, keyed by season number. */
+    public record SeriesInfo(Integer totalSeasons, Map<Integer, Integer> episodeCounts) {}
+
+    // Raw upstream shapes, flattened above.
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record MultiSearchResponse(List<Result> results) {
@@ -149,9 +227,31 @@ public class TmdbClient {
                 @JsonProperty("release_date") String releaseDate,
                 @JsonProperty("first_air_date") String firstAirDate,
                 @JsonProperty("poster_path") String posterPath,
+                @JsonProperty("vote_average") Double voteAverage,
                 String overview) {}
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record TvDetailsResponse(@JsonProperty("number_of_seasons") Integer numberOfSeasons) {}
+    record TvDetailsResponse(
+            @JsonProperty("number_of_seasons") Integer numberOfSeasons,
+            List<Season> seasons) {
+
+        @JsonIgnoreProperties(ignoreUnknown = true)
+        record Season(
+                @JsonProperty("season_number") Integer seasonNumber,
+                @JsonProperty("episode_count") Integer episodeCount) {}
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record ProvidersResponse(Map<String, Region> results) {
+
+        @JsonIgnoreProperties(ignoreUnknown = true)
+        record Region(List<Provider> flatrate) {
+
+            @JsonIgnoreProperties(ignoreUnknown = true)
+            record Provider(
+                    @JsonProperty("provider_name") String providerName,
+                    @JsonProperty("logo_path") String logoPath) {}
+        }
+    }
 }

@@ -1,6 +1,7 @@
 package com.dashboard.modules.watching;
 
 import java.time.LocalDate;
+import java.util.Map;
 
 public record WatchItemDto(
         Long id,
@@ -12,9 +13,11 @@ public record WatchItemDto(
         Integer releaseYear,
         String overview,
         Integer rating,
+        Double tmdbRating,
         Integer season,
         Integer episode,
         Integer totalSeasons,
+        Map<Integer, Integer> seasonEpisodeCounts,
         LocalDate startedAt,
         LocalDate endedAt,
         String notes) {
@@ -30,9 +33,11 @@ public record WatchItemDto(
                 item.getReleaseYear(),
                 item.getOverview(),
                 item.getRating(),
+                item.getTmdbRating(),
                 item.getSeason(),
                 item.getEpisode(),
                 item.getTotalSeasons(),
+                item.getSeasonEpisodeCounts(),
                 item.getStartedAt(),
                 item.getEndedAt(),
                 item.getNotes());

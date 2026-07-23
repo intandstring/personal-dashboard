@@ -6,6 +6,7 @@ import {
   Clapperboard,
   CloudSun,
   Dumbbell,
+  Flame,
   Gamepad2,
   LineChart,
   Library,
@@ -19,6 +20,7 @@ import {
 import { FitnessCalendarWidget } from "./FitnessCalendarWidget";
 import { FitnessTrendWidget } from "./FitnessTrendWidget";
 import { GameLibraryWidget } from "./GameLibraryWidget";
+import { DiscoverWidget } from "./DiscoverWidget";
 import { BudgetWidget } from "./BudgetWidget";
 import { GoalDetailWidget } from "./GoalDetailWidget";
 import { GoalsWidget } from "./GoalsWidget";
@@ -115,6 +117,12 @@ export const widgetRegistry: Record<string, WidgetDefinition> = {
     title: "Watchlist",
     defaultSize: { w: 4, h: 5 },
     icon: Clapperboard,
+  },
+  discover: {
+    component: DiscoverWidget,
+    title: "Discover",
+    defaultSize: { w: 4, h: 5 },
+    icon: Flame,
   },
   links: {
     component: LinksWidget,

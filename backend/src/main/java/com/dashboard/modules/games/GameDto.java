@@ -14,7 +14,10 @@ public record GameDto(
         String notes,
         Integer igdbId,
         String igdbCoverId,
-        LocalDate releasedAt) {
+        LocalDate releasedAt,
+        Double igdbRating,
+        String developer,
+        Integer hoursToBeat) {
 
     static GameDto from(Game game) {
         return new GameDto(
@@ -29,6 +32,9 @@ public record GameDto(
                 game.getNotes(),
                 game.getIgdbId(),
                 game.getIgdbCoverId(),
-                game.getReleasedAt());
+                game.getReleasedAt(),
+                game.getIgdbRating(),
+                game.getDeveloper(),
+                game.getHoursToBeat());
     }
 }

@@ -21,6 +21,11 @@ export interface Game {
   igdbCoverId: string | null;
   /** The game's release date, not startedAt (when you started it). */
   releasedAt: string | null;
+  /** IGDB aggregated critic rating 0–100; distinct from the user's 1–10. */
+  igdbRating: number | null;
+  developer: string | null;
+  /** IGDB's "normally to beat" time, in whole hours. */
+  hoursToBeat: number | null;
 }
 
 export interface GameRequest {
@@ -35,6 +40,9 @@ export interface GameRequest {
   igdbId?: number | null;
   igdbCoverId?: string | null;
   releasedAt?: string | null;
+  igdbRating?: number | null;
+  developer?: string | null;
+  hoursToBeat?: number | null;
 }
 
 /** One IGDB search hit, normalised for the Add-game dialog. */
@@ -45,6 +53,9 @@ export interface GameSearchResult {
   coverImageId?: string;
   /** One of our platform codes, resolved from IGDB's slugs; absent if unmatched. */
   platformCode?: string;
+  /** IGDB aggregated critic rating 0–100; absent when unrated. */
+  igdbRating?: number;
+  developer?: string;
 }
 
 /** Games in this status are what the Now Playing widget lists. */

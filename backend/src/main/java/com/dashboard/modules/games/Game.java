@@ -53,29 +53,43 @@ public class Game {
     @Column(name = "released_at")
     private LocalDate releasedAt;
 
+    /** IGDB aggregated critic rating, 0–100; distinct from the user's 1–10. */
+    @Column(name = "igdb_rating")
+    private Double igdbRating;
+
+    @Column(length = 200)
+    private String developer;
+
+    /** IGDB's "normally to beat" time, in whole hours. */
+    @Column(name = "hours_to_beat")
+    private Integer hoursToBeat;
+
     protected Game() {
     }
 
     public Game(String title, String platform, String status, Integer rating,
                 double hoursPlayed, LocalDate startedAt, LocalDate endedAt, String notes,
-                Integer igdbId, String igdbCoverId, LocalDate releasedAt) {
+                Integer igdbId, String igdbCoverId, LocalDate releasedAt,
+                Double igdbRating, String developer, Integer hoursToBeat) {
         // IGDB identity is set once, at creation: it is what the uniqueness rule
         // is built on, so re-pointing a row at another game is add-and-delete.
         this.igdbId = igdbId;
         apply(title, platform, status, rating, hoursPlayed, startedAt, endedAt, notes,
-                igdbCoverId, releasedAt);
+                igdbCoverId, releasedAt, igdbRating, developer, hoursToBeat);
     }
 
     public void update(String title, String platform, String status, Integer rating,
                        double hoursPlayed, LocalDate startedAt, LocalDate endedAt, String notes,
-                       String igdbCoverId, LocalDate releasedAt) {
+                       String igdbCoverId, LocalDate releasedAt,
+                       Double igdbRating, String developer, Integer hoursToBeat) {
         apply(title, platform, status, rating, hoursPlayed, startedAt, endedAt, notes,
-                igdbCoverId, releasedAt);
+                igdbCoverId, releasedAt, igdbRating, developer, hoursToBeat);
     }
 
     private void apply(String title, String platform, String status, Integer rating,
                        double hoursPlayed, LocalDate startedAt, LocalDate endedAt, String notes,
-                       String igdbCoverId, LocalDate releasedAt) {
+                       String igdbCoverId, LocalDate releasedAt,
+                       Double igdbRating, String developer, Integer hoursToBeat) {
         this.title = title;
         this.platform = platform;
         this.status = status;
@@ -86,6 +100,9 @@ public class Game {
         this.notes = notes;
         this.igdbCoverId = igdbCoverId;
         this.releasedAt = releasedAt;
+        this.igdbRating = igdbRating;
+        this.developer = developer;
+        this.hoursToBeat = hoursToBeat;
     }
 
     public Long getId() {
@@ -134,5 +151,17 @@ public class Game {
 
     public LocalDate getReleasedAt() {
         return releasedAt;
+    }
+
+    public Double getIgdbRating() {
+        return igdbRating;
+    }
+
+    public String getDeveloper() {
+        return developer;
+    }
+
+    public Integer getHoursToBeat() {
+        return hoursToBeat;
     }
 }

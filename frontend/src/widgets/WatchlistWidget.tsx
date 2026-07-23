@@ -28,13 +28,33 @@ const STATUS_BADGE: Record<string, string> = {
 
 const statusBadge = (code: string) => STATUS_BADGE[code] ?? "bg-muted text-muted-foreground";
 
-/** "S2 · E5", or just the season when no episode is recorded yet. */
+/** Episodes in the given season, if TMDB gave us a count for it. */
+function episodesIn(item: WatchItem, season: number | null): number | null {
+  if (season === null || !item.seasonEpisodeCounts) return null;
+  return item.seasonEpisodeCounts[season] ?? null;
+}
+
+/** "S2 · E5 of 10", falling back to "E5" when the season's length is unknown. */
 function progressLabel(item: WatchItem): string | null {
   if (item.season === null && item.episode === null) return null;
   const parts: string[] = [];
   if (item.season !== null) parts.push(`S${item.season}`);
-  if (item.episode !== null) parts.push(`E${item.episode}`);
+  if (item.episode !== null) {
+    const total = episodesIn(item, item.season);
+    parts.push(total ? `E${item.episode} of ${total}` : `E${item.episode}`);
+  }
   return parts.join(" · ");
+}
+
+/**
+ * At the last episode of the last known season there's nowhere for "+1" to go,
+ * so the stepper is disabled. Unknown counts never block it — better to let the
+ * user keep clicking than to guess a series has ended.
+ */
+function atFinalEpisode(item: WatchItem): boolean {
+  if (item.season === null || item.episode === null || item.totalSeasons === null) return false;
+  const inSeason = episodesIn(item, item.season);
+  return inSeason !== null && item.season >= item.totalSeasons && item.episode >= inSeason;
 }
 
 export function WatchlistWidget() {
@@ -49,17 +69,25 @@ export function WatchlistWidget() {
     (statuses ?? []).find((s) => s.code === code)?.label ?? code;
 
   /**
-   * One episode further. Deliberately never rolls over into the next season:
-   * we store the total season count but not each season's episode count, so
-   * the app can't know where a season ends. Moving on is an edit.
+   * One episode further. Rolls into the next season when TMDB's per-season
+   * counts tell us this one has ended and another follows; without those counts
+   * it just bumps the episode, since the app can't know where a season ends.
    */
   const nextEpisode = (item: WatchItem) => {
+    const season = item.season ?? 1;
+    const episode = item.episode ?? 0;
+    const inSeason = episodesIn(item, season);
+    const rollOver =
+      inSeason !== null &&
+      episode >= inSeason &&
+      item.totalSeasons !== null &&
+      season < item.totalSeasons;
     updateItem.mutate({
       id: item.id,
       request: {
         ...watchItemToRequest(item),
-        season: item.season ?? 1,
-        episode: (item.episode ?? 0) + 1,
+        season: rollOver ? season + 1 : season,
+        episode: rollOver ? 1 : episode + 1,
       },
     });
   };
@@ -129,6 +157,7 @@ export function WatchlistWidget() {
                       item.releaseYear,
                       progress,
                       item.rating ? `${item.rating}/10` : null,
+                      item.tmdbRating ? `★ ${item.tmdbRating.toFixed(1)}` : null,
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -151,8 +180,12 @@ export function WatchlistWidget() {
                   variant="outline"
                   size="sm"
                   className="shrink-0"
-                  title="Watched one more episode"
-                  disabled={updateItem.isPending}
+                  title={
+                    atFinalEpisode(item)
+                      ? "You're at the last episode"
+                      : "Watched one more episode"
+                  }
+                  disabled={updateItem.isPending || atFinalEpisode(item)}
                   onClick={() => nextEpisode(item)}
                 >
                   <Plus className="size-3.5" />1 ep

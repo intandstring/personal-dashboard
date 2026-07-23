@@ -19,5 +19,7 @@ public record GameSearchResultDto(
         String name,
         LocalDate releasedAt,
         String coverImageId,
-        String platformCode) {
+        String platformCode,
+        Double igdbRating,
+        String developer) {
 }

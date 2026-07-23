@@ -109,7 +109,8 @@ public class GameService {
         Game game = new Game(
                 request.title(), request.platform(), request.status(), request.rating(),
                 request.hoursPlayed(), request.startedAt(), request.endedAt(), request.notes(),
-                request.igdbId(), request.igdbCoverId(), request.releasedAt());
+                request.igdbId(), request.igdbCoverId(), request.releasedAt(),
+                request.igdbRating(), request.developer(), request.hoursToBeat());
         return GameDto.from(repository.save(game));
     }
 
@@ -121,7 +122,8 @@ public class GameService {
         game.update(
                 request.title(), request.platform(), request.status(), request.rating(),
                 request.hoursPlayed(), request.startedAt(), request.endedAt(), request.notes(),
-                request.igdbCoverId(), request.releasedAt());
+                request.igdbCoverId(), request.releasedAt(),
+                request.igdbRating(), request.developer(), request.hoursToBeat());
         return GameDto.from(game);
     }
 
@@ -175,7 +177,19 @@ public class GameService {
                 .findFirst()
                 .orElse(null);
         return new GameSearchResultDto(
-                game.id(), game.name(), game.releasedAt(), game.coverImageId(), platformCode);
+                game.id(), game.name(), game.releasedAt(), game.coverImageId(), platformCode,
+                game.aggregatedRating(), game.developer());
+    }
+
+    /**
+     * How long the picked game takes to beat, in hours. Its own call (IGDB keeps
+     * this on a separate endpoint) made only for the one game the user picks,
+     * not every search hit, so it stays well inside the free tier's rate limit.
+     * Best-effort — null when IGDB has no figure or isn't configured.
+     */
+    @Transactional(readOnly = true)
+    public Integer timeToBeat(int igdbId) {
+        return igdb.timeToBeat(igdbId);
     }
 
     private record CachedSearch(List<GameSearchResultDto> results, Instant fetchedAt) {}

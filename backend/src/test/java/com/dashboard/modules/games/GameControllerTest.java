@@ -1,5 +1,6 @@
 package com.dashboard.modules.games;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -28,7 +29,8 @@ class GameControllerTest {
     private GameService gameService;
 
     private final GameDto sample = new GameDto(
-            1L, "Hades II", "PC", "PLAYING", null, 12.5, null, null, null, null, null, null);
+            1L, "Hades II", "PC", "PLAYING", null, 12.5, null, null, null, null, null, null,
+            null, null, null);
 
     @Test
     void listFiltersByStatus() throws Exception {
@@ -98,14 +100,36 @@ class GameControllerTest {
     @Test
     void searchReturnsMatchesWithResolvedPlatform() throws Exception {
         when(gameService.search("hollow")).thenReturn(List.of(new GameSearchResultDto(
-                1905, "Hollow Knight", LocalDate.of(2017, 2, 24), "co1rgi", "PC")));
+                1905, "Hollow Knight", LocalDate.of(2017, 2, 24), "co1rgi", "PC",
+                88.5, "Team Cherry")));
 
         mockMvc.perform(get("/api/games/search?query=hollow"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].igdbId").value(1905))
                 .andExpect(jsonPath("$[0].name").value("Hollow Knight"))
                 .andExpect(jsonPath("$[0].releasedAt").value("2017-02-24"))
-                .andExpect(jsonPath("$[0].platformCode").value("PC"));
+                .andExpect(jsonPath("$[0].platformCode").value("PC"))
+                .andExpect(jsonPath("$[0].igdbRating").value(88.5))
+                .andExpect(jsonPath("$[0].developer").value("Team Cherry"));
+    }
+
+    @Test
+    void timeToBeatReturnsHours() throws Exception {
+        when(gameService.timeToBeat(1905)).thenReturn(27);
+
+        mockMvc.perform(get("/api/games/time-to-beat/1905"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hoursToBeat").value(27));
+    }
+
+    /** IGDB may have no figure; the field is simply absent, still a 200. */
+    @Test
+    void timeToBeatToleratesNoFigure() throws Exception {
+        when(gameService.timeToBeat(1905)).thenReturn(null);
+
+        mockMvc.perform(get("/api/games/time-to-beat/1905"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hoursToBeat").value(nullValue()));
     }
 
     /** No IGDB credentials is a deployment choice, not a failure: 503, not 500. */

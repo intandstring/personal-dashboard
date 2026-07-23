@@ -57,6 +57,19 @@ export function useGameSearch(query: string) {
   });
 }
 
+/**
+ * Time-to-beat for a picked game; best-effort, so failures are swallowed and
+ * the pick simply fills in without an hours figure.
+ */
+export async function fetchTimeToBeat(igdbId: number): Promise<number | null> {
+  try {
+    const result = await api<{ hoursToBeat: number | null }>(`/api/games/time-to-beat/${igdbId}`);
+    return result.hoursToBeat ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function useInvalidateGames() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: GAMES_KEY });
@@ -101,5 +114,8 @@ export function gameToRequest(game: Game): GameRequest {
     igdbId: game.igdbId,
     igdbCoverId: game.igdbCoverId,
     releasedAt: game.releasedAt,
+    igdbRating: game.igdbRating,
+    developer: game.developer,
+    hoursToBeat: game.hoursToBeat,
   };
 }

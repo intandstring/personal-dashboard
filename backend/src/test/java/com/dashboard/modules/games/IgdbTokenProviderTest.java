@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.dashboard.core.error.NotConfiguredException;
 import com.dashboard.core.error.UpstreamException;
+import com.dashboard.testsupport.StubHttpServer;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;

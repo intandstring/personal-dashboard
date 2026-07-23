@@ -9,7 +9,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,26 +20,36 @@ public class WatchingService {
 
     private static final Duration SEARCH_CACHE_TTL = Duration.ofMinutes(10);
     private static final int SEARCH_CACHE_MAX = 100;
+    /** Trending shifts slowly; a few hours keeps the widget cheap on refreshes. */
+    private static final Duration TRENDING_CACHE_TTL = Duration.ofHours(3);
+    /** Streaming availability rarely changes within a day. */
+    private static final Duration PROVIDERS_CACHE_TTL = Duration.ofHours(24);
+    private static final int PROVIDERS_CACHE_MAX = 200;
 
     private final WatchItemRepository repository;
     private final WatchStatusRepository statusRepository;
     private final TmdbClient tmdb;
     private final Clock clock;
+    private final String region;
     private final Map<String, CachedSearch> searchCache = new ConcurrentHashMap<>();
+    private final Map<String, CachedProviders> providersCache = new ConcurrentHashMap<>();
+    private final AtomicReference<CachedTrending> trendingCache = new AtomicReference<>();
 
     @Autowired
     public WatchingService(WatchItemRepository repository,
                            WatchStatusRepository statusRepository,
-                           TmdbClient tmdb) {
-        this(repository, statusRepository, tmdb, Clock.systemUTC());
+                           TmdbClient tmdb,
+                           @Value("${tmdb.region:US}") String region) {
+        this(repository, statusRepository, tmdb, Clock.systemUTC(), region);
     }
 
     WatchingService(WatchItemRepository repository, WatchStatusRepository statusRepository,
-                    TmdbClient tmdb, Clock clock) {
+                    TmdbClient tmdb, Clock clock, String region) {
         this.repository = repository;
         this.statusRepository = statusRepository;
         this.tmdb = tmdb;
         this.clock = clock;
+        this.region = region == null || region.isBlank() ? "US" : region.trim();
     }
 
     @Transactional(readOnly = true)
@@ -68,8 +80,9 @@ public class WatchingService {
         WatchItem item = new WatchItem(
                 request.title(), request.mediaType(), request.status(), request.tmdbId(),
                 request.posterPath(), request.releaseYear(), request.overview(), request.rating(),
-                request.season(), request.episode(), request.totalSeasons(),
-                request.startedAt(), request.endedAt(), request.notes());
+                request.tmdbRating(), request.season(), request.episode(), request.totalSeasons(),
+                request.seasonEpisodeCounts(), request.startedAt(), request.endedAt(),
+                request.notes());
         return WatchItemDto.from(repository.save(item));
     }
 
@@ -82,8 +95,9 @@ public class WatchingService {
         validate(request, item.getMediaType());
         item.update(
                 request.title(), request.status(), request.posterPath(), request.releaseYear(),
-                request.overview(), request.rating(), request.season(), request.episode(),
-                request.totalSeasons(), request.startedAt(), request.endedAt(), request.notes());
+                request.overview(), request.rating(), request.tmdbRating(), request.season(),
+                request.episode(), request.totalSeasons(), request.seasonEpisodeCounts(),
+                request.startedAt(), request.endedAt(), request.notes());
         return WatchItemDto.from(item);
     }
 
@@ -122,9 +136,53 @@ public class WatchingService {
         return fresh;
     }
 
-    /** Season count for a series the user just picked; null when unknown. */
-    public Integer seasonCount(int tmdbId) {
-        return tmdb.seasonCount(tmdbId);
+    /**
+     * Season count plus per-season episode counts for a series the user just
+     * picked, so the widget can later show "E5 of 10" and roll into the next
+     * season offline.
+     */
+    public TmdbClient.SeriesInfo seriesInfo(int tmdbId) {
+        return tmdb.seriesInfo(tmdbId);
+    }
+
+    /**
+     * This week's trending films and series for the Discovery widget. Cached as
+     * a single entry for {@link #TRENDING_CACHE_TTL}: it's the same list for
+     * every viewer, so one upstream call serves them all.
+     */
+    public List<MediaSearchResultDto> trending() {
+        Instant now = clock.instant();
+        CachedTrending cached = trendingCache.get();
+        if (cached != null && cached.fetchedAt().plus(TRENDING_CACHE_TTL).isAfter(now)) {
+            return cached.results();
+        }
+        List<MediaSearchResultDto> fresh = tmdb.trending();
+        trendingCache.set(new CachedTrending(fresh, now));
+        return fresh;
+    }
+
+    /**
+     * Where a title streams, for the configured {@code tmdb.region}. Cached per
+     * title for {@link #PROVIDERS_CACHE_TTL} because availability barely moves
+     * within a day and a card may be reopened repeatedly.
+     */
+    public List<WatchProviderDto> providers(String mediaType, int tmdbId) {
+        if (!WatchItem.MOVIE.equals(mediaType) && !WatchItem.TV.equals(mediaType)) {
+            throw new BadRequestException(
+                    "Unknown media type '%s' — expected MOVIE or TV".formatted(mediaType));
+        }
+        String key = mediaType + ":" + tmdbId;
+        Instant now = clock.instant();
+        CachedProviders cached = providersCache.get(key);
+        if (cached != null && cached.fetchedAt().plus(PROVIDERS_CACHE_TTL).isAfter(now)) {
+            return cached.results();
+        }
+        if (providersCache.size() > PROVIDERS_CACHE_MAX) {
+            providersCache.clear();
+        }
+        List<WatchProviderDto> fresh = tmdb.watchProviders(mediaType, tmdbId, region);
+        providersCache.put(key, new CachedProviders(fresh, now));
+        return fresh;
     }
 
     private void validate(WatchItemRequest request) {
@@ -175,4 +233,8 @@ public class WatchingService {
     }
 
     private record CachedSearch(List<MediaSearchResultDto> results, Instant fetchedAt) {}
+
+    private record CachedTrending(List<MediaSearchResultDto> results, Instant fetchedAt) {}
+
+    private record CachedProviders(List<WatchProviderDto> results, Instant fetchedAt) {}
 }

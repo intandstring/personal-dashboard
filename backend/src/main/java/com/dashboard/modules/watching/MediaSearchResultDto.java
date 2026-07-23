@@ -16,5 +16,6 @@ public record MediaSearchResultDto(
         String title,
         Integer releaseYear,
         String posterPath,
-        String overview) {
+        String overview,
+        Double voteAverage) {   // TMDB community score 0–10, null when unrated
 }

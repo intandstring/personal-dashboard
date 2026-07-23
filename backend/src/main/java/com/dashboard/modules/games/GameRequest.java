@@ -19,5 +19,10 @@ public record GameRequest(
         String notes,
         Integer igdbId,
         @Size(max = 64) String igdbCoverId,
-        LocalDate releasedAt) {
+        LocalDate releasedAt,
+        // Not bean-validated: Double isn't supported by @Max, and this comes
+        // from our own IGDB lookup rather than user input.
+        Double igdbRating,
+        @Size(max = 200) String developer,
+        @PositiveOrZero Integer hoursToBeat) {
 }

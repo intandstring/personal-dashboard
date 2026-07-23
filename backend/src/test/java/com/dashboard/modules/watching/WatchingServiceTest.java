@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,7 @@ import org.mockito.Mockito;
 /**
  * Unit tests for the rules the API enforces on top of the schema: which media
  * type may carry episode progress, which statuses may carry an end date, and
- * the search cache.
+ * the search / trending / provider caches.
  */
 class WatchingServiceTest {
 
@@ -67,7 +68,7 @@ class WatchingServiceTest {
         statusRepository = Mockito.mock(WatchStatusRepository.class);
         tmdb = Mockito.mock(TmdbClient.class);
         clock = new MutableClock();
-        service = new WatchingService(repository, statusRepository, tmdb, clock);
+        service = new WatchingService(repository, statusRepository, tmdb, clock, "US");
     }
 
     /** Lookup rows have no public constructor; the tests need one anyway. */
@@ -107,7 +108,7 @@ class WatchingServiceTest {
 
     private static WatchItemRequest request(String title, String mediaType, String status) {
         return new WatchItemRequest(title, mediaType, status, null, null, null, null, null,
-                null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null);
     }
 
     @Test
@@ -115,7 +116,7 @@ class WatchingServiceTest {
         knownStatus("WATCHING", "Watching", null);
         WatchItemRequest request = new WatchItemRequest(
                 "Dune", WatchItem.MOVIE, "WATCHING", null, null, null, null, null,
-                1, 3, null, null, null, null);
+                null, 1, 3, null, null, null, null, null);
 
         assertThatThrownBy(() -> service.create(request))
                 .isInstanceOf(BadRequestException.class)
@@ -129,7 +130,7 @@ class WatchingServiceTest {
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         WatchItemRequest request = new WatchItemRequest(
                 "Severance", WatchItem.TV, "WATCHING", null, null, null, null, null,
-                2, 5, 2, null, null, null);
+                null, 2, 5, 2, null, null, null, null);
 
         WatchItemDto created = service.create(request);
 
@@ -138,11 +139,26 @@ class WatchingServiceTest {
     }
 
     @Test
+    void storesPerSeasonEpisodeCounts() {
+        knownStatus("WATCHING", "Watching", null);
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        Map<Integer, Integer> counts = Map.of(1, 8, 2, 10);
+        WatchItemRequest request = new WatchItemRequest(
+                "Severance", WatchItem.TV, "WATCHING", 95396, null, null, null, null,
+                8.4, 2, 5, 2, counts, null, null, null);
+
+        WatchItemDto created = service.create(request);
+
+        assertThat(created.seasonEpisodeCounts()).isEqualTo(counts);
+        assertThat(created.tmdbRating()).isEqualTo(8.4);
+    }
+
+    @Test
     void rejectsEndDateOnAStatusThatHasNone() {
         knownStatus("WATCHING", "Watching", null);
         WatchItemRequest request = new WatchItemRequest(
                 "Severance", WatchItem.TV, "WATCHING", null, null, null, null, null,
-                null, null, null, null, LocalDate.of(2026, 7, 1), null);
+                null, null, null, null, null, null, LocalDate.of(2026, 7, 1), null);
 
         assertThatThrownBy(() -> service.create(request))
                 .isInstanceOf(BadRequestException.class)
@@ -156,7 +172,7 @@ class WatchingServiceTest {
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         WatchItemRequest request = new WatchItemRequest(
                 "Dune", WatchItem.MOVIE, "FINISHED", null, null, null, null, null,
-                null, null, null, null, LocalDate.of(2026, 7, 1), null);
+                null, null, null, null, null, null, LocalDate.of(2026, 7, 1), null);
 
         assertThat(service.create(request).endedAt()).isEqualTo(LocalDate.of(2026, 7, 1));
     }
@@ -184,7 +200,7 @@ class WatchingServiceTest {
         when(repository.existsByMediaTypeAndTmdbId(WatchItem.TV, 95396)).thenReturn(true);
         WatchItemRequest request = new WatchItemRequest(
                 "Severance", WatchItem.TV, "WATCHLIST", 95396, null, null, null, null,
-                null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null);
 
         assertThatThrownBy(() -> service.create(request))
                 .isInstanceOf(BadRequestException.class)
@@ -221,8 +237,8 @@ class WatchingServiceTest {
 
     @Test
     void repeatedSearchIsServedFromCache() {
-        List<MediaSearchResultDto> hits = List.of(
-                new MediaSearchResultDto(95396, WatchItem.TV, "Severance", 2022, "/a.jpg", null));
+        List<MediaSearchResultDto> hits = List.of(new MediaSearchResultDto(
+                95396, WatchItem.TV, "Severance", 2022, "/a.jpg", null, 8.4));
         when(tmdb.search("severance")).thenReturn(hits);
 
         assertThat(service.search("severance")).isEqualTo(hits);
@@ -241,5 +257,39 @@ class WatchingServiceTest {
         service.search("severance");
 
         verify(tmdb, times(2)).search("severance");
+    }
+
+    @Test
+    void trendingIsCachedThenExpires() {
+        List<MediaSearchResultDto> hits = List.of(new MediaSearchResultDto(
+                1, WatchItem.MOVIE, "Dune", 2021, "/d.jpg", null, 8.0));
+        when(tmdb.trending()).thenReturn(hits);
+
+        assertThat(service.trending()).isEqualTo(hits);
+        assertThat(service.trending()).isEqualTo(hits);
+        verify(tmdb, times(1)).trending();
+
+        clock.advance(Duration.ofHours(4));
+        service.trending();
+        verify(tmdb, times(2)).trending();
+    }
+
+    @Test
+    void providersUseTheConfiguredRegionAndCache() {
+        List<WatchProviderDto> provs = List.of(new WatchProviderDto("Netflix", "/n.jpg"));
+        when(tmdb.watchProviders(WatchItem.TV, 95396, "US")).thenReturn(provs);
+
+        assertThat(service.providers(WatchItem.TV, 95396)).isEqualTo(provs);
+        service.providers(WatchItem.TV, 95396);
+
+        verify(tmdb, times(1)).watchProviders(WatchItem.TV, 95396, "US");
+    }
+
+    @Test
+    void providersRejectAnUnknownMediaType() {
+        assertThatThrownBy(() -> service.providers("PODCAST", 1))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Unknown media type");
+        verifyNoInteractions(tmdb);
     }
 }

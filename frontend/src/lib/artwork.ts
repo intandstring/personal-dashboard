@@ -13,6 +13,11 @@ export function tmdbPoster(path: string | null | undefined, size: "w92" | "w185"
   return path ? `https://image.tmdb.org/t/p/${size}${path}` : null;
 }
 
+/** TMDB streaming-provider logo from its relative path; small is plenty. */
+export function tmdbProviderLogo(path: string | null | undefined): string | null {
+  return path ? `https://image.tmdb.org/t/p/w45${path}` : null;
+}
+
 /** IGDB cover from its stored image id. */
 export function igdbCover(
   imageId: string | null | undefined,
