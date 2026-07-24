@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { usePlannerCategories, usePlannerEvents } from "@/api/planner";
 import type { PlannerEvent } from "@/api/types/planner";
 import { paletteColor } from "@/lib/palette";
+import { isoDate } from "@/lib/date";
 import {
   PLANNER_DIALOG_CLOSED,
   PlannerEventDialog,
@@ -10,13 +11,6 @@ import {
   type PlannerDialogState,
 } from "./PlannerEventDialog";
 import { Button } from "@/components/ui/button";
-
-function isoDate(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
 
 /** "HH:mm" now, re-evaluated every minute so the divider tracks the clock. */
 function useNowHHMM(): string {

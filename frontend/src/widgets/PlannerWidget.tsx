@@ -10,6 +10,7 @@ import type {
 } from "@fullcalendar/core";
 import { usePlannerCategories, usePlannerEvents, useUpdatePlannerEvent } from "@/api/planner";
 import { paletteColor, paletteInk } from "@/lib/palette";
+import { isoDate } from "@/lib/date";
 import {
   PLANNER_DIALOG_CLOSED,
   PlannerEventDialog,
@@ -17,13 +18,6 @@ import {
   type PlannerDialogState,
 } from "./PlannerEventDialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-
-function isoDate(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
 
 /** Shift an ISO date by whole days, staying in the yyyy-MM-dd domain. */
 function shiftIso(iso: string, days: number): string {

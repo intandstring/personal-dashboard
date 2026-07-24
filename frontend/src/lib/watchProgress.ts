@@ -1,6 +1,7 @@
 import { watchItemToRequest } from "@/api/watching";
 import type { WatchItem, WatchItemRequest } from "@/api/types/watching";
 import { STATUS_FINISHED } from "@/api/types/watching";
+import { isoDate } from "@/lib/date";
 
 /**
  * Episode progress rules, shared by the Watchlist and Now Watching widgets so
@@ -34,13 +35,6 @@ export function atFinalEpisode(item: WatchItem): boolean {
   if (item.season === null || item.episode === null || item.totalSeasons === null) return false;
   const inSeason = episodesIn(item, item.season);
   return inSeason !== null && item.season >= item.totalSeasons && item.episode >= inSeason;
-}
-
-/** Today as yyyy-MM-dd in local time, matching what a date input submits. */
-function todayIso(): string {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 /**
@@ -85,7 +79,7 @@ export function nextEpisodeRequest(item: WatchItem): WatchItemRequest {
   if (finished) {
     request.status = STATUS_FINISHED;
     // Finished is a status that names an end date, so it gets one.
-    request.endedAt = item.endedAt ?? todayIso();
+    request.endedAt = item.endedAt ?? isoDate(new Date());
   }
   return request;
 }

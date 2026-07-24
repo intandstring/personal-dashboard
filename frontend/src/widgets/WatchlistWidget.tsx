@@ -3,26 +3,16 @@ import { Film, ImageOff, Pencil, Plus, Tv } from "lucide-react";
 import { useUpdateWatchItem, useWatchItems, useWatchStatuses } from "@/api/watching";
 import type { WatchItem } from "@/api/types/watching";
 import { MEDIA_TV, STATUS_WATCHING } from "@/api/types/watching";
+import { lookupLabel } from "@/api/types/lookup";
 import { tmdbPoster } from "@/lib/artwork";
 import { atFinalEpisode, nextEpisodeRequest, progressLabel } from "@/lib/watchProgress";
+import { statusBadge } from "./statusBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WATCH_DIALOG_CLOSED, WatchItemDialog, type WatchDialogState } from "./WatchItemDialog";
 
 type Filter = string | "ALL";
-
-// Kept in code rather than the lookup table, for the same reason the game
-// badges are: Tailwind only emits classes it can see in source, so class names
-// stored in the database would be purged from the bundle.
-const STATUS_BADGE: Record<string, string> = {
-  WATCHING: "bg-green-500/15 text-green-700 dark:text-green-400",
-  FINISHED: "bg-blue-500/15 text-blue-700 dark:text-blue-400",
-  WATCHLIST: "bg-muted text-muted-foreground",
-  DROPPED: "bg-red-500/15 text-red-700 dark:text-red-400",
-};
-
-const statusBadge = (code: string) => STATUS_BADGE[code] ?? "bg-muted text-muted-foreground";
 
 export function WatchlistWidget() {
   const [filter, setFilter] = useState<Filter>("ALL");
@@ -32,8 +22,7 @@ export function WatchlistWidget() {
   const { data: items, isLoading } = useWatchItems(filter === "ALL" ? undefined : filter);
   const updateItem = useUpdateWatchItem();
 
-  const statusLabel = (code: string) =>
-    (statuses ?? []).find((s) => s.code === code)?.label ?? code;
+  const statusLabel = (code: string) => lookupLabel(statuses, code);
 
   /** One episode further — rollover and auto-finish live in lib/watchProgress. */
   const nextEpisode = (item: WatchItem) => {

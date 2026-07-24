@@ -17,6 +17,7 @@ import type { Workout, WorkoutRequest } from "@/api/types/fitness";
 import type { WorkoutTypeValue } from "@/api/types/lookup";
 import { defaultCode } from "@/api/types/lookup";
 import { useReseedOnOpen } from "@/hooks/useReseedOnOpen";
+import { isoDate } from "@/lib/date";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -29,13 +30,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-
-function isoDate(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
 
 /** Monday-based start of week. */
 function startOfWeek(d: Date): Date {

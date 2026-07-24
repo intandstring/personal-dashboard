@@ -14,6 +14,11 @@ export function defaultCode(values: LookupValue[] | undefined): string {
   return (list.find((v) => v.isDefault) ?? list[0])?.code ?? "";
 }
 
+/** The label for `code`, or the raw code itself when `values` hasn't loaded it. */
+export function lookupLabel(values: LookupValue[] | undefined, code: string): string {
+  return (values ?? []).find((v) => v.code === code)?.label ?? code;
+}
+
 /** Mirrors com.dashboard.modules.fitness.WorkoutTypeDto */
 export interface WorkoutTypeValue extends LookupValue {
   /** Unit for a workout's optional amount; absent means duration only. */
