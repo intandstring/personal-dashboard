@@ -12,6 +12,7 @@ import {
   Library,
   Link2,
   NotebookPen,
+  Rocket,
   Sparkles,
   Target,
   TrendingUp,
@@ -29,6 +30,7 @@ import { JournalWidget } from "./JournalWidget";
 import { LinksWidget } from "./LinksWidget";
 import { NowPlayingWidget } from "./NowPlayingWidget";
 import { PlannerWidget } from "./PlannerWidget";
+import { PlayingNextWidget } from "./PlayingNextWidget";
 import { TodayWidget } from "./TodayWidget";
 import { WatchlistWidget } from "./WatchlistWidget";
 import { WeatherWidget } from "./WeatherWidget";
@@ -123,6 +125,12 @@ export const widgetRegistry: Record<string, WidgetDefinition> = {
     title: "Discover",
     defaultSize: { w: 4, h: 5 },
     icon: Flame,
+  },
+  "playing-next": {
+    component: PlayingNextWidget,
+    title: "Playing Next",
+    defaultSize: { w: 4, h: 5 },
+    icon: Rocket,
   },
   links: {
     component: LinksWidget,

@@ -46,6 +46,15 @@ public class GameController {
     }
 
     /**
+     * A discovery feed for the Playing Next widget — one of GameFeed's codes.
+     * Results are shaped like search hits, so adding one uses the same path.
+     */
+    @GetMapping("/discover")
+    public List<GameSearchResultDto> discover(@RequestParam String feed) {
+        return gameService.discover(feed);
+    }
+
+    /**
      * Time-to-beat for a picked game; its own call so search stays one request.
      * A record rather than a Map because IGDB may have no figure (null).
      */

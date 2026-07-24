@@ -113,6 +113,41 @@ class GameControllerTest {
                 .andExpect(jsonPath("$[0].developer").value("Team Cherry"));
     }
 
+    /** A feed hit is shaped exactly like a search hit, so Add reuses one path. */
+    @Test
+    void discoverReturnsAFeed() throws Exception {
+        when(gameService.discover(GameFeed.UPCOMING)).thenReturn(List.of(new GameSearchResultDto(
+                305152, "Hollow Knight: Silksong", LocalDate.of(2027, 3, 1), "co2abc", "SWITCH_2",
+                null, "Team Cherry")));
+
+        mockMvc.perform(get("/api/games/discover?feed=UPCOMING"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].igdbId").value(305152))
+                .andExpect(jsonPath("$[0].name").value("Hollow Knight: Silksong"))
+                .andExpect(jsonPath("$[0].releasedAt").value("2027-03-01"))
+                .andExpect(jsonPath("$[0].platformCode").value("SWITCH_2"));
+    }
+
+    @Test
+    void discoverRejectsAnUnknownFeed() throws Exception {
+        when(gameService.discover("NONSENSE"))
+                .thenThrow(new BadRequestException("Unknown game feed 'NONSENSE'"));
+
+        mockMvc.perform(get("/api/games/discover?feed=NONSENSE"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Unknown game feed 'NONSENSE'"));
+    }
+
+    @Test
+    void discoverIsUnavailableWithoutCredentials() throws Exception {
+        when(gameService.discover(GameFeed.POPULAR)).thenThrow(new NotConfiguredException(
+                "Game search needs IGDB credentials"));
+
+        mockMvc.perform(get("/api/games/discover?feed=POPULAR"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value("Game search needs IGDB credentials"));
+    }
+
     @Test
     void timeToBeatReturnsHours() throws Exception {
         when(gameService.timeToBeat(1905)).thenReturn(27);

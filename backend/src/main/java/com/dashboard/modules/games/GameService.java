@@ -19,6 +19,8 @@ public class GameService {
 
     private static final Duration SEARCH_CACHE_TTL = Duration.ofMinutes(10);
     private static final int SEARCH_CACHE_MAX = 100;
+    /** Discovery feeds shift over days, not minutes. */
+    private static final Duration FEED_CACHE_TTL = Duration.ofHours(6);
 
     private final GameRepository repository;
     private final GamePlatformRepository platformRepository;
@@ -26,6 +28,8 @@ public class GameService {
     private final IgdbClient igdb;
     private final Clock clock;
     private final Map<String, CachedSearch> searchCache = new ConcurrentHashMap<>();
+    /** Keyed by feed; bounded by the handful of feeds that exist. */
+    private final Map<String, CachedSearch> feedCache = new ConcurrentHashMap<>();
 
     @Autowired
     public GameService(GameRepository repository,
@@ -179,6 +183,31 @@ public class GameService {
         return new GameSearchResultDto(
                 game.id(), game.name(), game.releasedAt(), game.coverImageId(), platformCode,
                 game.aggregatedRating(), game.developer());
+    }
+
+    /**
+     * One of the discovery feeds behind the Playing Next widget. Cached for
+     * {@link #FEED_CACHE_TTL}: these lists are the same for every viewer and
+     * move slowly, so a dashboard left open all day costs a handful of calls.
+     */
+    @Transactional(readOnly = true)
+    public List<GameSearchResultDto> discover(String feed) {
+        if (!GameFeed.isKnown(feed)) {
+            throw new BadRequestException("Unknown game feed '%s'".formatted(feed));
+        }
+        Instant now = clock.instant();
+        CachedSearch cached = feedCache.get(feed);
+        if (cached != null && cached.fetchedAt().plus(FEED_CACHE_TTL).isAfter(now)) {
+            return cached.results();
+        }
+        List<IgdbClient.IgdbGame> games = switch (feed) {
+            case GameFeed.UPCOMING -> igdb.upcoming();
+            case GameFeed.TOP_RATED -> igdb.topRated();
+            default -> igdb.popular();
+        };
+        List<GameSearchResultDto> fresh = games.stream().map(this::toSearchResult).toList();
+        feedCache.put(feed, new CachedSearch(fresh, now));
+        return fresh;
     }
 
     /**

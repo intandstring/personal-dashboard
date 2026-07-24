@@ -7,7 +7,9 @@ import com.dashboard.core.error.UpstreamException;
 import com.dashboard.testsupport.StubHttpServer;
 import java.io.IOException;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -16,11 +18,22 @@ class IgdbClientTest {
     private static final String TOKEN_PATH = "/oauth2/token";
     private static final String GAMES_PATH = "/v4/games";
     private static final String TIME_TO_BEAT_PATH = "/v4/game_time_to_beats";
+    private static final String POPULARITY_PATH = "/v4/popularity_primitives";
     private static final String TOKEN_OK = "{\"access_token\":\"abc\",\"expires_in\":5184000}";
+
+    /** Fixed so the epoch boundaries in the feed queries are predictable. */
+    private static final Instant NOW = Instant.parse("2026-07-24T00:00:00Z");
 
     private static IgdbClient clientFor(StubHttpServer server) {
         return new IgdbClient(server.baseUrl(), new IgdbTokenProvider(
                 server.baseUrl(), "id", "secret", Clock.systemUTC()));
+    }
+
+    private static IgdbClient clientAtFixedTime(StubHttpServer server) {
+        return new IgdbClient(
+                server.baseUrl(),
+                new IgdbTokenProvider(server.baseUrl(), "id", "secret", Clock.systemUTC()),
+                Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     /**
@@ -187,6 +200,96 @@ class IgdbClientTest {
             assertThatThrownBy(() -> clientFor(server).search("hades"))
                     .isInstanceOf(UpstreamException.class);
             assertThat(server.receivedFor(GAMES_PATH)).hasSize(2);
+        }
+    }
+
+    /** Upcoming means strictly after now, soonest first, main games with art. */
+    @Test
+    void upcomingAsksForFutureReleasesSoonestFirst() throws IOException {
+        try (StubHttpServer server = new StubHttpServer()) {
+            server.enqueue(TOKEN_PATH, 200, TOKEN_OK);
+            server.enqueue(GAMES_PATH, 200, "[]");
+
+            clientAtFixedTime(server).upcoming();
+
+            String body = server.receivedFor(GAMES_PATH).get(0).body();
+            assertThat(body).contains("first_release_date > " + NOW.getEpochSecond());
+            // game_type, not the retired "category" — filtering on that one
+            // silently returns nothing instead of failing.
+            assertThat(body).contains("game_type = 0");
+            assertThat(body).contains("cover != null");
+            assertThat(body).contains("sort first_release_date asc;");
+            // The feeds must ask for the same fields as search, so one mapper serves both.
+            assertThat(body).contains("cover.image_id").contains("aggregated_rating");
+        }
+    }
+
+    /**
+     * Top rated is a *window*: only the last six months, only games already out,
+     * and only those with enough reviews for the score to mean anything.
+     */
+    @Test
+    void topRatedAsksForARecentWindowWithEnoughReviews() throws IOException {
+        try (StubHttpServer server = new StubHttpServer()) {
+            server.enqueue(TOKEN_PATH, 200, TOKEN_OK);
+            server.enqueue(GAMES_PATH, 200, "[]");
+
+            clientAtFixedTime(server).topRated();
+
+            String body = server.receivedFor(GAMES_PATH).get(0).body();
+            long sixMonthsAgo = NOW.minusSeconds(182L * 24 * 60 * 60).getEpochSecond();
+            assertThat(body).contains("first_release_date > " + sixMonthsAgo);
+            assertThat(body).contains("first_release_date <= " + NOW.getEpochSecond());
+            assertThat(body).contains("aggregated_rating_count >= 3");
+            assertThat(body).contains("sort aggregated_rating desc;");
+        }
+    }
+
+    /**
+     * Popularity and game details live on different endpoints, and IGDB returns
+     * the games in id order — so the client has to restore the popularity order
+     * itself, which is the whole point of the feed.
+     */
+    @Test
+    void popularKeepsPopularityOrderAcrossTheTwoCalls() throws IOException {
+        try (StubHttpServer server = new StubHttpServer()) {
+            server.enqueue(TOKEN_PATH, 200, TOKEN_OK);
+            server.enqueue(POPULARITY_PATH, 200,
+                    "[{\"game_id\":7,\"value\":99},{\"game_id\":3,\"value\":50}]");
+            // Deliberately returned in id order, not popularity order.
+            server.enqueue(GAMES_PATH, 200,
+                    "[{\"id\":3,\"name\":\"Three\"},{\"id\":7,\"name\":\"Seven\"}]");
+
+            List<IgdbClient.IgdbGame> games = clientAtFixedTime(server).popular();
+
+            assertThat(games).extracting(IgdbClient.IgdbGame::name)
+                    .containsExactly("Seven", "Three");
+            assertThat(server.receivedFor(GAMES_PATH).get(0).body())
+                    .contains("where id = (7,3);");
+        }
+    }
+
+    /** No popular ids means no second call to make. */
+    @Test
+    void popularSkipsTheGamesCallWhenNothingIsPopular() throws IOException {
+        try (StubHttpServer server = new StubHttpServer()) {
+            server.enqueue(TOKEN_PATH, 200, TOKEN_OK);
+            server.enqueue(POPULARITY_PATH, 200, "[]");
+
+            assertThat(clientAtFixedTime(server).popular()).isEmpty();
+            assertThat(server.receivedFor(GAMES_PATH)).isEmpty();
+        }
+    }
+
+    @Test
+    void aFailingFeedBecomesAnUpstreamFailure() throws IOException {
+        try (StubHttpServer server = new StubHttpServer()) {
+            server.enqueue(TOKEN_PATH, 200, TOKEN_OK);
+            server.enqueue(GAMES_PATH, 500, "{}");
+
+            assertThatThrownBy(() -> clientAtFixedTime(server).upcoming())
+                    .isInstanceOf(UpstreamException.class)
+                    .hasMessage("Game discovery is unavailable");
         }
     }
 
