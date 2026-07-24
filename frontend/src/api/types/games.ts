@@ -77,4 +77,6 @@ export const STATUS_PLAYING = "PLAYING";
  */
 export interface GameStatusValue extends LookupValue {
   endDateLabel?: string;
+  /** Whether a game in this status has a start date (false for the backlog). */
+  tracksStarted: boolean;
 }

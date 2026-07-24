@@ -19,6 +19,13 @@ public class GameStatus extends LookupEntry {
     @Column(name = "end_date_label", length = 32)
     private String endDateLabel;
 
+    /**
+     * Whether a game in this status has a start date at all. False for the
+     * backlog: a game you haven't started has no "Started" date to record.
+     */
+    @Column(name = "tracks_started", nullable = false)
+    private boolean tracksStarted = true;
+
     protected GameStatus() {
     }
 
@@ -28,5 +35,9 @@ public class GameStatus extends LookupEntry {
 
     public boolean hasEndDate() {
         return endDateLabel != null;
+    }
+
+    public boolean tracksStarted() {
+        return tracksStarted;
     }
 }

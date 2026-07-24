@@ -34,7 +34,7 @@ class FlywayMigrationTest {
 
         var result = flyway.migrate();
         assertThat(result.success).isTrue();
-        assertThat(result.migrationsExecuted).isEqualTo(16);
+        assertThat(result.migrationsExecuted).isEqualTo(17);
 
         try (Connection conn = DriverManager.getConnection(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
@@ -79,6 +79,11 @@ class FlywayMigrationTest {
                     .contains("tmdb_rating", "season_episode_counts", "series_ended");
             assertThat(columns(conn, "game"))
                     .contains("igdb_rating", "developer", "hours_to_beat");
+
+            // Only the backlog has no start date (V17): a game you haven't
+            // started has no "Started" to record.
+            assertThat(tracksStarted(conn)).containsExactlyInAnyOrderEntriesOf(Map.of(
+                    "PLAYING", true, "FINISHED", true, "DROPPED", true, "BACKLOG", false));
         }
     }
 
@@ -94,6 +99,17 @@ class FlywayMigrationTest {
     }
 
     /** Reads a status table's end-date labels, using "" for the NULL (no end date) case. */
+    private Map<String, Boolean> tracksStarted(Connection conn) throws Exception {
+        Map<String, Boolean> flags = new HashMap<>();
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("select code, tracks_started from game_status")) {
+            while (rs.next()) {
+                flags.put(rs.getString("code"), rs.getBoolean("tracks_started"));
+            }
+        }
+        return flags;
+    }
+
     private Map<String, String> endDateLabels(Connection conn, String table) throws Exception {
         Map<String, String> labels = new HashMap<>();
         try (Statement st = conn.createStatement();

@@ -7,10 +7,12 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * tells the UI whether to offer an end date and what to call it.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record GameStatusDto(String code, String label, String endDateLabel, boolean isDefault) {
+public record GameStatusDto(
+        String code, String label, String endDateLabel, boolean isDefault, boolean tracksStarted) {
 
     static GameStatusDto from(GameStatus status) {
         return new GameStatusDto(
-                status.getCode(), status.getLabel(), status.getEndDateLabel(), status.isDefault());
+                status.getCode(), status.getLabel(), status.getEndDateLabel(),
+                status.isDefault(), status.tracksStarted());
     }
 }

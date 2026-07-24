@@ -201,19 +201,35 @@ class GameControllerTest {
                 .andExpect(jsonPath("$.message").value("Game search needs IGDB credentials"));
     }
 
-    /** The end-date rule is data: statuses that have one say what it's called. */
+    /** The end-date and start-date rules are data: the status rows carry them. */
     @Test
-    void statusesExposeTheirEndDateLabel() throws Exception {
+    void statusesExposeTheirDateRules() throws Exception {
         when(gameService.listStatuses()).thenReturn(List.of(
-                new GameStatusDto("PLAYING", "Playing", null, false),
-                new GameStatusDto("FINISHED", "Finished", "Finished", false),
-                new GameStatusDto("DROPPED", "Dropped", "Dropped", false)));
+                new GameStatusDto("PLAYING", "Playing", null, false, true),
+                new GameStatusDto("FINISHED", "Finished", "Finished", false, true),
+                new GameStatusDto("BACKLOG", "Backlog", null, true, false)));
 
         mockMvc.perform(get("/api/games/statuses"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].endDateLabel").doesNotExist())
+                .andExpect(jsonPath("$[0].tracksStarted").value(true))
                 .andExpect(jsonPath("$[1].endDateLabel").value("Finished"))
-                .andExpect(jsonPath("$[2].endDateLabel").value("Dropped"));
+                .andExpect(jsonPath("$[2].tracksStarted").value(false));
+    }
+
+    @Test
+    void createRejectsStartDateOnAStatusThatDoesNotTrackOne() throws Exception {
+        when(gameService.create(any()))
+                .thenThrow(new BadRequestException(
+                        "A game with status 'Backlog' has no start date"));
+
+        mockMvc.perform(post("/api/games")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Hades II\",\"status\":\"BACKLOG\","
+                                + "\"hoursPlayed\":0,\"startedAt\":\"2026-07-19\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("A game with status 'Backlog' has no start date"));
     }
 
     @Test
