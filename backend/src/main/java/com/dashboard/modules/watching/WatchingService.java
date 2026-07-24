@@ -2,6 +2,7 @@ package com.dashboard.modules.watching;
 
 import com.dashboard.core.error.BadRequestException;
 import com.dashboard.core.error.NotFoundException;
+import com.dashboard.core.page.PageDto;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,6 +23,8 @@ public class WatchingService {
     private static final int SEARCH_CACHE_MAX = 100;
     /** Trending shifts slowly; a few hours keeps the widget cheap on refreshes. */
     private static final Duration TRENDING_CACHE_TTL = Duration.ofHours(3);
+    /** Feeds times media types times pages — small, but not unbounded. */
+    private static final int TRENDING_CACHE_MAX = 60;
     /** Streaming availability rarely changes within a day. */
     private static final Duration PROVIDERS_CACHE_TTL = Duration.ofHours(24);
     private static final int PROVIDERS_CACHE_MAX = 200;
@@ -33,7 +36,8 @@ public class WatchingService {
     private final String region;
     private final Map<String, CachedSearch> searchCache = new ConcurrentHashMap<>();
     private final Map<String, CachedProviders> providersCache = new ConcurrentHashMap<>();
-    private final AtomicReference<CachedTrending> trendingCache = new AtomicReference<>();
+    /** Keyed by feed, media type and page. */
+    private final Map<String, CachedTrending> trendingCache = new ConcurrentHashMap<>();
 
     @Autowired
     public WatchingService(WatchItemRepository repository,
@@ -146,19 +150,54 @@ public class WatchingService {
     }
 
     /**
-     * This week's trending films and series for the Discovery widget. Cached as
-     * a single entry for {@link #TRENDING_CACHE_TTL}: it's the same list for
-     * every viewer, so one upstream call serves them all.
+     * A page of one discovery feed, optionally narrowed to films or series.
+     * Cached for {@link #TRENDING_CACHE_TTL} per feed/type/page: these lists are
+     * the same for every viewer, so one upstream call serves them all.
+     *
+     * @param mediaType MOVIE, TV, or null for both
      */
-    public List<MediaSearchResultDto> trending() {
-        Instant now = clock.instant();
-        CachedTrending cached = trendingCache.get();
-        if (cached != null && cached.fetchedAt().plus(TRENDING_CACHE_TTL).isAfter(now)) {
-            return cached.results();
+    public PageDto<MediaSearchResultDto> discover(String feed, String mediaType, Integer page) {
+        if (!WatchFeed.isKnown(feed)) {
+            throw new BadRequestException("Unknown watch feed '%s'".formatted(feed));
         }
-        List<MediaSearchResultDto> fresh = tmdb.trending();
-        trendingCache.set(new CachedTrending(fresh, now));
-        return fresh;
+        String type = mediaType == null || mediaType.isBlank() ? null : mediaType;
+        if (type != null && !WatchItem.MOVIE.equals(type) && !WatchItem.TV.equals(type)) {
+            throw new BadRequestException(
+                    "Unknown media type '%s' — expected MOVIE or TV".formatted(type));
+        }
+        int wanted = PageDto.clampPage(page);
+        String key = feed + "|" + (type == null ? "ALL" : type) + "|" + wanted;
+        Instant now = clock.instant();
+        CachedTrending cached = trendingCache.get(key);
+        if (cached != null && cached.fetchedAt().plus(TRENDING_CACHE_TTL).isAfter(now)) {
+            return new PageDto<>(cached.results(), wanted, PageDto.MAX_PAGES);
+        }
+        List<MediaSearchResultDto> fresh = WatchFeed.TRENDING.equals(feed)
+                ? tmdb.trending(type, wanted)
+                : topRated(type, wanted);
+        if (trendingCache.size() > TRENDING_CACHE_MAX) {
+            trendingCache.clear();
+        }
+        trendingCache.put(key, new CachedTrending(fresh, now));
+        return new PageDto<>(fresh, wanted, PageDto.MAX_PAGES);
+    }
+
+    /**
+     * Top rated has no combined endpoint, so "both" is two calls merged by
+     * score — TMDB would otherwise force the user to pick a side just to see
+     * the best-reviewed things.
+     */
+    private List<MediaSearchResultDto> topRated(String mediaType, int page) {
+        if (mediaType != null) {
+            return tmdb.topRated(mediaType, page);
+        }
+        List<MediaSearchResultDto> both = new java.util.ArrayList<>(
+                tmdb.topRated(WatchItem.MOVIE, page));
+        both.addAll(tmdb.topRated(WatchItem.TV, page));
+        both.sort(java.util.Comparator.comparing(
+                (MediaSearchResultDto r) -> r.voteAverage() == null ? 0.0 : r.voteAverage())
+                .reversed());
+        return List.copyOf(both);
     }
 
     /**

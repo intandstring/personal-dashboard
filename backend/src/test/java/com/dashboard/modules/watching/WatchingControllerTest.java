@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.dashboard.core.error.BadRequestException;
 import com.dashboard.core.error.NotConfiguredException;
 import com.dashboard.core.error.NotFoundException;
+import com.dashboard.core.page.PageDto;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -119,23 +120,37 @@ class WatchingControllerTest {
     }
 
     @Test
-    void trendingReturnsTitles() throws Exception {
-        when(watchingService.trending()).thenReturn(List.of(
-                new MediaSearchResultDto(1, "MOVIE", "Dune", 2021, "/d.jpg", "…", 8.0)));
+    void discoverReturnsAPageOfTitles() throws Exception {
+        when(watchingService.discover(WatchFeed.TRENDING, null, null))
+                .thenReturn(new PageDto<>(List.of(new MediaSearchResultDto(
+                        1, "MOVIE", "Dune", 2021, "/d.jpg", "…", 8.0)), 1, 5));
 
-        mockMvc.perform(get("/api/watching/trending"))
+        mockMvc.perform(get("/api/watching/discover?feed=TRENDING"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].title").value("Dune"))
-                .andExpect(jsonPath("$[0].mediaType").value("MOVIE"));
+                .andExpect(jsonPath("$.results[0].title").value("Dune"))
+                .andExpect(jsonPath("$.results[0].mediaType").value("MOVIE"))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.totalPages").value(5));
     }
 
-    /** Trending needs a key just as search does: no key is a 503, not a 500. */
+    /** Media type and page reach the service as given. */
     @Test
-    void trendingIsUnavailableWithoutAKey() throws Exception {
-        when(watchingService.trending())
+    void discoverPassesMediaTypeAndPageThrough() throws Exception {
+        when(watchingService.discover(WatchFeed.TOP_RATED, "TV", 3))
+                .thenReturn(new PageDto<>(List.of(), 3, 5));
+
+        mockMvc.perform(get("/api/watching/discover?feed=TOP_RATED&mediaType=TV&page=3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(3));
+    }
+
+    /** Discovery needs a key just as search does: no key is a 503, not a 500. */
+    @Test
+    void discoverIsUnavailableWithoutAKey() throws Exception {
+        when(watchingService.discover(WatchFeed.TRENDING, null, null))
                 .thenThrow(new NotConfiguredException("Title search needs a TMDB API key"));
 
-        mockMvc.perform(get("/api/watching/trending"))
+        mockMvc.perform(get("/api/watching/discover?feed=TRENDING"))
                 .andExpect(status().isServiceUnavailable());
     }
 

@@ -3,6 +3,7 @@ package com.dashboard.modules.games;
 import com.dashboard.core.error.BadRequestException;
 import com.dashboard.core.error.NotFoundException;
 import com.dashboard.core.lookup.LookupDto;
+import com.dashboard.core.page.PageDto;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -212,18 +213,20 @@ public class GameService {
      * move slowly, so a dashboard left open all day costs a handful of calls.
      */
     @Transactional(readOnly = true)
-    public List<GameSearchResultDto> discover(String feed, List<String> platforms) {
+    public PageDto<GameSearchResultDto> discover(
+            String feed, List<String> platforms, Integer page) {
         if (!GameFeed.isKnown(feed)) {
             throw new BadRequestException("Unknown game feed '%s'".formatted(feed));
         }
         List<String> codes = platforms == null ? List.of() : platforms.stream().sorted().toList();
         List<String> slugs = platformSlugs(codes);
         // The selection is part of the question, so it has to be part of the key.
+        // The page is not: one fetch holds every page, and the service slices.
         String key = feed + "|" + String.join(",", codes);
         Instant now = clock.instant();
         CachedSearch cached = feedCache.get(key);
         if (cached != null && cached.fetchedAt().plus(FEED_CACHE_TTL).isAfter(now)) {
-            return cached.results();
+            return pageOf(cached.results(), page);
         }
         List<IgdbClient.IgdbGame> games = switch (feed) {
             case GameFeed.UPCOMING -> igdb.upcoming(slugs);
@@ -241,7 +244,25 @@ public class GameService {
             feedCache.clear();
         }
         feedCache.put(key, new CachedSearch(fresh, now));
-        return fresh;
+        return pageOf(fresh, page);
+    }
+
+    /**
+     * Slices one page out of a fetched feed. The whole feed is fetched in a
+     * single upstream call, so paging costs nothing and the page count reflects
+     * what actually came back — a heavily filtered feed honestly reports fewer
+     * pages rather than offering empty ones.
+     */
+    private static PageDto<GameSearchResultDto> pageOf(
+            List<GameSearchResultDto> all, Integer requested) {
+        int totalPages = Math.max(
+                1, (int) Math.ceil(all.size() / (double) IgdbClient.FEED_PAGE_SIZE));
+        totalPages = Math.min(totalPages, PageDto.MAX_PAGES);
+        int page = Math.min(PageDto.clampPage(requested), totalPages);
+        int from = (page - 1) * IgdbClient.FEED_PAGE_SIZE;
+        int to = Math.min(from + IgdbClient.FEED_PAGE_SIZE, all.size());
+        List<GameSearchResultDto> slice = from >= all.size() ? List.of() : all.subList(from, to);
+        return new PageDto<>(slice, page, totalPages);
     }
 
     /**

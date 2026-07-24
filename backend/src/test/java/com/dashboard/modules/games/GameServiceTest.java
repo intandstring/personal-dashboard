@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.dashboard.core.error.BadRequestException;
+import com.dashboard.core.page.PageDto;
 import java.lang.reflect.Field;
 import java.time.Clock;
 import java.time.Duration;
@@ -104,7 +105,7 @@ class GameServiceTest {
 
     @Test
     void rejectsAnUnknownFeed() {
-        assertThatThrownBy(() -> service.discover("NONSENSE", List.of()))
+        assertThatThrownBy(() -> service.discover("NONSENSE", List.of(), 1))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("Unknown game feed");
         verifyNoInteractions(igdb);
@@ -114,7 +115,8 @@ class GameServiceTest {
     void mapsAFeedThroughTheSearchResultShape() {
         when(igdb.upcoming(List.of())).thenReturn(List.of(game(1, "Silksong")));
 
-        List<GameSearchResultDto> results = service.discover(GameFeed.UPCOMING, List.of());
+        List<GameSearchResultDto> results =
+                service.discover(GameFeed.UPCOMING, List.of(), 1).results();
 
         assertThat(results).hasSize(1);
         assertThat(results.get(0).name()).isEqualTo("Silksong");
@@ -126,8 +128,8 @@ class GameServiceTest {
     void repeatedFeedIsServedFromCache() {
         when(igdb.upcoming(List.of())).thenReturn(List.of(game(1, "Silksong")));
 
-        service.discover(GameFeed.UPCOMING, List.of());
-        service.discover(GameFeed.UPCOMING, List.of());
+        service.discover(GameFeed.UPCOMING, List.of(), 1);
+        service.discover(GameFeed.UPCOMING, List.of(), 1);
 
         verify(igdb, times(1)).upcoming(List.of());
     }
@@ -138,8 +140,8 @@ class GameServiceTest {
         when(igdb.upcoming(List.of())).thenReturn(List.of(game(1, "Silksong")));
         when(igdb.topRated(List.of())).thenReturn(List.of(game(2, "Balatro")));
 
-        assertThat(service.discover(GameFeed.UPCOMING, List.of()).get(0).name()).isEqualTo("Silksong");
-        assertThat(service.discover(GameFeed.TOP_RATED, List.of()).get(0).name()).isEqualTo("Balatro");
+        assertThat(service.discover(GameFeed.UPCOMING, List.of(), 1).results().get(0).name()).isEqualTo("Silksong");
+        assertThat(service.discover(GameFeed.TOP_RATED, List.of(), 1).results().get(0).name()).isEqualTo("Balatro");
 
         verify(igdb, times(1)).upcoming(List.of());
         verify(igdb, times(1)).topRated(List.of());
@@ -157,7 +159,7 @@ class GameServiceTest {
         when(igdb.upcoming(List.of("switch-2"))).thenReturn(List.of(game(1, "Silksong")));
 
         List<GameSearchResultDto> results =
-                service.discover(GameFeed.UPCOMING, List.of("SWITCH_2"));
+                service.discover(GameFeed.UPCOMING, List.of("SWITCH_2"), 1).results();
 
         assertThat(results).hasSize(1);
         verify(igdb).upcoming(List.of("switch-2"));
@@ -179,7 +181,7 @@ class GameServiceTest {
         when(igdb.upcoming(List.of("switch-2"))).thenReturn(List.of(multi));
 
         List<GameSearchResultDto> filtered =
-                service.discover(GameFeed.UPCOMING, List.of("SWITCH_2"));
+                service.discover(GameFeed.UPCOMING, List.of("SWITCH_2"), 1).results();
 
         assertThat(filtered.get(0).platformCode()).isEqualTo("SWITCH_2");
     }
@@ -194,7 +196,7 @@ class GameServiceTest {
                 List.of("win", "switch-2"), null, null);
         when(igdb.upcoming(List.of())).thenReturn(List.of(multi));
 
-        assertThat(service.discover(GameFeed.UPCOMING, List.of()).get(0).platformCode())
+        assertThat(service.discover(GameFeed.UPCOMING, List.of(), 1).results().get(0).platformCode())
                 .isEqualTo("PC");
     }
 
@@ -205,7 +207,7 @@ class GameServiceTest {
                 .thenReturn(List.of(platform("RETRO", null), platform("PS5", "ps5")));
         when(igdb.topRated(List.of("ps5"))).thenReturn(List.of());
 
-        service.discover(GameFeed.TOP_RATED, List.of("RETRO", "PS5"));
+        service.discover(GameFeed.TOP_RATED, List.of("RETRO", "PS5"), 1);
 
         verify(igdb).topRated(List.of("ps5"));
     }
@@ -215,7 +217,7 @@ class GameServiceTest {
         when(platformRepository.findAllByOrderBySortOrderAsc())
                 .thenReturn(List.of(platform("PS5", "ps5")));
 
-        assertThatThrownBy(() -> service.discover(GameFeed.UPCOMING, List.of("DREAMCAST")))
+        assertThatThrownBy(() -> service.discover(GameFeed.UPCOMING, List.of("DREAMCAST"), 1))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("Unknown game platform");
         verifyNoInteractions(igdb);
@@ -229,9 +231,9 @@ class GameServiceTest {
         when(igdb.upcoming(List.of("win"))).thenReturn(List.of(game(1, "A PC Game")));
         when(igdb.upcoming(List.of("ps5"))).thenReturn(List.of(game(2, "A PS5 Game")));
 
-        assertThat(service.discover(GameFeed.UPCOMING, List.of("PC")).get(0).name())
+        assertThat(service.discover(GameFeed.UPCOMING, List.of("PC"), 1).results().get(0).name())
                 .isEqualTo("A PC Game");
-        assertThat(service.discover(GameFeed.UPCOMING, List.of("PS5")).get(0).name())
+        assertThat(service.discover(GameFeed.UPCOMING, List.of("PS5"), 1).results().get(0).name())
                 .isEqualTo("A PS5 Game");
     }
 
@@ -242,19 +244,58 @@ class GameServiceTest {
                 .thenReturn(List.of(platform("PC", "win"), platform("PS5", "ps5")));
         when(igdb.upcoming(List.of("win", "ps5"))).thenReturn(List.of(game(1, "Both")));
 
-        service.discover(GameFeed.UPCOMING, List.of("PC", "PS5"));
-        service.discover(GameFeed.UPCOMING, List.of("PS5", "PC"));
+        service.discover(GameFeed.UPCOMING, List.of("PC", "PS5"), 1);
+        service.discover(GameFeed.UPCOMING, List.of("PS5", "PC"), 1);
 
         verify(igdb, times(1)).upcoming(List.of("win", "ps5"));
+    }
+
+    /**
+     * One upstream fetch covers every page, so paging is a slice — and the page
+     * count reflects what actually came back rather than always offering five.
+     */
+    @Test
+    void pagesSliceASingleUpstreamFetch() {
+        List<IgdbClient.IgdbGame> pool = new java.util.ArrayList<>();
+        for (int i = 1; i <= 30; i++) {
+            pool.add(game(i, "G" + i));
+        }
+        when(igdb.upcoming(List.of())).thenReturn(List.copyOf(pool));
+
+        PageDto<GameSearchResultDto> first = service.discover(GameFeed.UPCOMING, List.of(), 1);
+        PageDto<GameSearchResultDto> third = service.discover(GameFeed.UPCOMING, List.of(), 3);
+
+        assertThat(first.results()).hasSize(12);
+        assertThat(first.results().get(0).name()).isEqualTo("G1");
+        // 30 results over pages of 12 is three pages, the last a partial one.
+        assertThat(first.totalPages()).isEqualTo(3);
+        assertThat(third.page()).isEqualTo(3);
+        assertThat(third.results()).hasSize(6);
+        assertThat(third.results().get(0).name()).isEqualTo("G25");
+
+        // Still only one upstream call for all of it.
+        verify(igdb, times(1)).upcoming(List.of());
+    }
+
+    /** A page past the end lands on the last real page, not an empty grid. */
+    @Test
+    void clampsPagesBeyondTheResultSet() {
+        when(igdb.upcoming(List.of())).thenReturn(List.of(game(1, "Only one")));
+
+        PageDto<GameSearchResultDto> page = service.discover(GameFeed.UPCOMING, List.of(), 5);
+
+        assertThat(page.page()).isEqualTo(1);
+        assertThat(page.totalPages()).isEqualTo(1);
+        assertThat(page.results()).hasSize(1);
     }
 
     @Test
     void cachedFeedExpires() {
         when(igdb.popular(List.of())).thenReturn(List.of());
 
-        service.discover(GameFeed.POPULAR, List.of());
+        service.discover(GameFeed.POPULAR, List.of(), 1);
         clock.advance(Duration.ofHours(7));
-        service.discover(GameFeed.POPULAR, List.of());
+        service.discover(GameFeed.POPULAR, List.of(), 1);
 
         verify(igdb, times(2)).popular(List.of());
     }

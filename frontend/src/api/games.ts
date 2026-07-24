@@ -9,6 +9,7 @@ import type {
   GameStatusValue,
 } from "./types/games";
 import type { LookupValue } from "./types/lookup";
+import type { PagedResult } from "./types/page";
 
 const GAMES_KEY = ["games"];
 
@@ -68,14 +69,20 @@ export function useGameSearch(query: string) {
  * when the tab is switched back and forth. `retry: false` for the same reason
  * as search: no credentials means a 503 worth showing immediately.
  */
-export function useGameDiscover(feed: GameFeed, platforms: string[] = []) {
+export function useGameDiscover(feed: GameFeed, platforms: string[] = [], page = 1) {
   // Sorted so the same selection always produces the same key and URL,
   // matching how the backend keys its own cache.
   const codes = [...platforms].sort();
   const query = codes.map((c) => `&platforms=${encodeURIComponent(c)}`).join("");
   return useQuery({
-    queryKey: ["game-discover", feed, codes.join(",")],
-    queryFn: () => api<GameSearchResult[]>(`/api/games/discover?feed=${feed}${query}`),
+    queryKey: ["game-discover", feed, codes.join(","), page],
+    queryFn: () =>
+      api<PagedResult<GameSearchResult>>(
+        `/api/games/discover?feed=${feed}&page=${page}${query}`,
+      ),
+    // The backend holds every page from one upstream fetch, so paging back and
+    // forth is free; keeping previous data stops the grid flashing empty.
+    placeholderData: (previous) => previous,
     staleTime: 60 * 60 * 1000,
     retry: false,
   });

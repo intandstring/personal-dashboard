@@ -1,6 +1,7 @@
 package com.dashboard.modules.games;
 
 import com.dashboard.core.lookup.LookupDto;
+import com.dashboard.core.page.PageDto;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -53,11 +54,12 @@ public class GameController {
      *                  empty means no restriction
      */
     @GetMapping("/discover")
-    public List<GameSearchResultDto> discover(
+    public PageDto<GameSearchResultDto> discover(
             @RequestParam String feed,
-            @RequestParam(required = false) List<String> platforms) {
+            @RequestParam(required = false) List<String> platforms,
+            @RequestParam(required = false) Integer page) {
         // An absent parameter binds to null; the service only ever sees a list.
-        return gameService.discover(feed, platforms == null ? List.of() : platforms);
+        return gameService.discover(feed, platforms == null ? List.of() : platforms, page);
     }
 
     /**

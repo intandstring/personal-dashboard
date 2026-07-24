@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
+import type { PagedResult } from "./types/page";
 import type {
   MediaSearchResult,
   MediaType,
   SeriesInfo,
+  WatchFeed,
   WatchItem,
   WatchItemRequest,
   WatchProvider,
@@ -51,13 +53,19 @@ export function useMediaSearch(query: string) {
 }
 
 /**
- * This week's trending films and series for the Discovery widget. `retry: false`
- * for the same reason as search: no key means a 503 worth showing at once.
+ * A page of one discovery feed for the Discover widget, optionally narrowed to
+ * films or series. `retry: false` for the same reason as search: no key means a
+ * 503 worth showing at once rather than after three silent retries.
  */
-export function useTrending() {
+export function useWatchDiscover(feed: WatchFeed, mediaType: MediaType | null, page = 1) {
+  const type = mediaType ? `&mediaType=${mediaType}` : "";
   return useQuery({
-    queryKey: ["watching-trending"],
-    queryFn: () => api<MediaSearchResult[]>("/api/watching/trending"),
+    queryKey: ["watch-discover", feed, mediaType ?? "ALL", page],
+    queryFn: () =>
+      api<PagedResult<MediaSearchResult>>(
+        `/api/watching/discover?feed=${feed}&page=${page}${type}`,
+      ),
+    placeholderData: (previous) => previous,
     staleTime: 60 * 60 * 1000,
     retry: false,
   });

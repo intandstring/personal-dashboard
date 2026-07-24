@@ -80,6 +80,15 @@ export interface WatchProvider {
   logoPath?: string;
 }
 
+/**
+ * The discovery feeds the Discover widget offers as tabs. Constants rather than
+ * a lookup table: each is a different TMDB endpoint, so a database row could
+ * never supply the query behind it (mirrors the backend's WatchFeed).
+ */
+export const FEED_TRENDING = "TRENDING";
+export const FEED_TOP_RATED = "TOP_RATED";
+export type WatchFeed = typeof FEED_TRENDING | typeof FEED_TOP_RATED;
+
 /** Items in this status are the ones showing episode progress. */
 export const STATUS_WATCHING = "WATCHING";
 

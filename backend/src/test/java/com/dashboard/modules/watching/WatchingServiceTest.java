@@ -263,15 +263,94 @@ class WatchingServiceTest {
     void trendingIsCachedThenExpires() {
         List<MediaSearchResultDto> hits = List.of(new MediaSearchResultDto(
                 1, WatchItem.MOVIE, "Dune", 2021, "/d.jpg", null, 8.0));
-        when(tmdb.trending()).thenReturn(hits);
+        when(tmdb.trending(null, 1)).thenReturn(hits);
 
-        assertThat(service.trending()).isEqualTo(hits);
-        assertThat(service.trending()).isEqualTo(hits);
-        verify(tmdb, times(1)).trending();
+        assertThat(service.discover(WatchFeed.TRENDING, null, 1).results()).isEqualTo(hits);
+        assertThat(service.discover(WatchFeed.TRENDING, null, 1).results()).isEqualTo(hits);
+        verify(tmdb, times(1)).trending(null, 1);
 
         clock.advance(Duration.ofHours(4));
-        service.trending();
-        verify(tmdb, times(2)).trending();
+        service.discover(WatchFeed.TRENDING, null, 1);
+        verify(tmdb, times(2)).trending(null, 1);
+    }
+
+    /** Each page is its own upstream call and its own cache entry. */
+    @Test
+    void trendingPagesAreCachedSeparately() {
+        when(tmdb.trending(null, 1)).thenReturn(List.of(new MediaSearchResultDto(
+                1, WatchItem.MOVIE, "Page one", 2021, null, null, 8.0)));
+        when(tmdb.trending(null, 2)).thenReturn(List.of(new MediaSearchResultDto(
+                2, WatchItem.MOVIE, "Page two", 2021, null, null, 7.0)));
+
+        assertThat(service.discover(WatchFeed.TRENDING, null, 1).results().get(0).title())
+                .isEqualTo("Page one");
+        assertThat(service.discover(WatchFeed.TRENDING, null, 2).results().get(0).title())
+                .isEqualTo("Page two");
+    }
+
+    /** Narrowing to films must not be answered from the "both" cache entry. */
+    @Test
+    void mediaTypesAreCachedSeparately() {
+        when(tmdb.trending(null, 1)).thenReturn(List.of());
+        when(tmdb.trending(WatchItem.MOVIE, 1)).thenReturn(List.of());
+
+        service.discover(WatchFeed.TRENDING, null, 1);
+        service.discover(WatchFeed.TRENDING, WatchItem.MOVIE, 1);
+
+        verify(tmdb, times(1)).trending(null, 1);
+        verify(tmdb, times(1)).trending(WatchItem.MOVIE, 1);
+    }
+
+    /**
+     * Top rated has no combined endpoint upstream, so "both" is two calls the
+     * service merges by score rather than a side the user is forced to pick.
+     */
+    @Test
+    void topRatedForBothTypesMergesByScore() {
+        when(tmdb.topRated(WatchItem.MOVIE, 1)).thenReturn(List.of(new MediaSearchResultDto(
+                1, WatchItem.MOVIE, "Good film", 2021, null, null, 8.1)));
+        when(tmdb.topRated(WatchItem.TV, 1)).thenReturn(List.of(new MediaSearchResultDto(
+                2, WatchItem.TV, "Better series", 2022, null, null, 9.2)));
+
+        List<MediaSearchResultDto> merged =
+                service.discover(WatchFeed.TOP_RATED, null, 1).results();
+
+        assertThat(merged).extracting(MediaSearchResultDto::title)
+                .containsExactly("Better series", "Good film");
+    }
+
+    /** One type asks one endpoint — no merge, no second call. */
+    @Test
+    void topRatedForOneTypeAsksOnlyThatEndpoint() {
+        when(tmdb.topRated(WatchItem.TV, 1)).thenReturn(List.of());
+
+        service.discover(WatchFeed.TOP_RATED, WatchItem.TV, 1);
+
+        verify(tmdb, times(1)).topRated(WatchItem.TV, 1);
+        verify(tmdb, times(0)).topRated(WatchItem.MOVIE, 1);
+    }
+
+    @Test
+    void rejectsAnUnknownFeed() {
+        assertThatThrownBy(() -> service.discover("NONSENSE", null, 1))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Unknown watch feed");
+    }
+
+    @Test
+    void rejectsAnUnknownMediaTypeOnDiscover() {
+        assertThatThrownBy(() -> service.discover(WatchFeed.TRENDING, "PODCAST", 1))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Unknown media type");
+    }
+
+    /** A stale page number lands on a real page instead of a 400. */
+    @Test
+    void clampsOutOfRangePages() {
+        when(tmdb.trending(null, 5)).thenReturn(List.of());
+
+        assertThat(service.discover(WatchFeed.TRENDING, null, 99).page()).isEqualTo(5);
+        verify(tmdb).trending(null, 5);
     }
 
     @Test

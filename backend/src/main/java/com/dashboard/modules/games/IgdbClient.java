@@ -1,6 +1,7 @@
 package com.dashboard.modules.games;
 
 import com.dashboard.core.error.UpstreamException;
+import com.dashboard.core.page.PageDto;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Clock;
@@ -37,10 +38,20 @@ public class IgdbClient {
     private static final int SEARCH_LIMIT = 8;
     /** IGDB caps query length; a search box has no business exceeding this. */
     private static final int MAX_QUERY_LENGTH = 100;
-    /** Enough to fill a discovery grid without paying for a long tail. */
-    private static final int FEED_LIMIT = 12;
-    /** Popularity ids fetched before filtering, so the grid still fills up. */
-    private static final int POPULARITY_POOL = 60;
+    /**
+     * One page of a discovery grid.
+     *
+     * <p>Feeds fetch {@link #FEED_POOL} — every page at once — rather than a
+     * page per request: IGDB's free tier allows 4 requests a second, and paging
+     * upstream would spend a call every time the user clicks "next" for results
+     * that barely change. One call covers the whole pager, and the service
+     * slices it.
+     */
+    static final int FEED_PAGE_SIZE = 12;
+    /** Every page of a feed, fetched in one call. */
+    static final int FEED_POOL = FEED_PAGE_SIZE * PageDto.MAX_PAGES;
+    /** Popularity ids fetched before filtering, so the pages still fill up. */
+    private static final int POPULARITY_POOL = FEED_POOL;
 
     /**
      * The field list every game query asks for, so a search hit and a discovery
@@ -150,7 +161,7 @@ public class IgdbClient {
             return ids.stream()
                     .map(byId::get)
                     .filter(java.util.Objects::nonNull)
-                    .limit(FEED_LIMIT)
+                    .limit(FEED_POOL)
                     .toList();
         } catch (RestClientException e) {
             throw new UpstreamException("Game discovery is unavailable", e);
@@ -182,7 +193,7 @@ public class IgdbClient {
     /** Shared tail of the single-call feeds: fields, limit, and error wrapping. */
     private List<IgdbGame> feed(String filterAndSort) {
         tokens.requireConfigured();
-        String body = filterAndSort + GAME_FIELDS + "limit " + FEED_LIMIT + ";";
+        String body = filterAndSort + GAME_FIELDS + "limit " + FEED_POOL + ";";
         try {
             return games(body);
         } catch (RestClientException e) {

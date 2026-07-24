@@ -330,9 +330,12 @@ class IgdbClientTest {
         }
     }
 
-    /** Popularity returns far more ids than the grid shows; only 12 survive. */
+    /**
+     * The client returns the whole pool in popularity order — paging is the
+     * service's job, since one fetch has to cover every page of the pager.
+     */
     @Test
-    void popularCapsTheGridAtTheFeedLimit() throws IOException {
+    void popularReturnsTheWholePoolInPopularityOrder() throws IOException {
         try (StubHttpServer server = new StubHttpServer()) {
             server.enqueue(TOKEN_PATH, 200, TOKEN_OK);
             String pop = java.util.stream.IntStream.rangeClosed(1, 20)
@@ -346,8 +349,9 @@ class IgdbClientTest {
 
             List<IgdbClient.IgdbGame> result = clientAtFixedTime(server).popular(List.of());
 
-            assertThat(result).hasSize(12);
+            assertThat(result).hasSize(20);
             assertThat(result.get(0).name()).isEqualTo("G1");
+            assertThat(result.get(19).name()).isEqualTo("G20");
         }
     }
 

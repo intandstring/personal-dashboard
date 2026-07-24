@@ -1,5 +1,6 @@
 package com.dashboard.modules.watching;
 
+import com.dashboard.core.page.PageDto;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
@@ -40,10 +41,19 @@ public class WatchingController {
         return watchingService.search(query);
     }
 
-    /** This week's trending films and series for the Discovery widget. */
-    @GetMapping("/trending")
-    public List<MediaSearchResultDto> trending() {
-        return watchingService.trending();
+    /**
+     * A page of a discovery feed for the Discover widget.
+     *
+     * @param feed      one of WatchFeed's codes
+     * @param mediaType MOVIE or TV to narrow it; omitted means both
+     * @param page      1-based, clamped to the feed's page cap
+     */
+    @GetMapping("/discover")
+    public PageDto<MediaSearchResultDto> discover(
+            @RequestParam String feed,
+            @RequestParam(required = false) String mediaType,
+            @RequestParam(required = false) Integer page) {
+        return watchingService.discover(feed, mediaType, page);
     }
 
     /**

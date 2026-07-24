@@ -13,6 +13,7 @@ import { FEED_POPULAR, FEED_TOP_RATED, FEED_UPCOMING } from "@/api/types/games";
 import { defaultCode } from "@/api/types/lookup";
 import { igdbCover } from "@/lib/artwork";
 import { Button } from "@/components/ui/button";
+import { Pager } from "@/components/Pager";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const STORAGE_KEY = "playing-next-platforms";
@@ -65,14 +66,24 @@ function releaseLabel(iso: string | undefined): string | null {
 export function PlayingNextWidget() {
   const [feed, setFeed] = useState<GameFeed>(FEED_UPCOMING);
   const [platforms, setPlatforms] = useState<string[]>(loadPlatforms);
+  const [page, setPage] = useState(1);
 
-  const { data: results, isLoading, isFetching, error } = useGameDiscover(feed, platforms);
+  const { data, isLoading, isFetching, error } = useGameDiscover(feed, platforms, page);
+  const results = data?.results;
   const { data: library } = useGames();
   const { data: statuses } = useGameStatuses();
   const { data: allPlatforms } = useGamePlatforms();
   const createGame = useCreateGame();
 
+  // Changing the feed or the filter restarts the pager: page 4 of upcoming
+  // Switch games has nothing to do with page 4 of popular PC ones.
+  const changeFeed = (next: GameFeed) => {
+    setFeed(next);
+    setPage(1);
+  };
+
   const togglePlatform = (code: string) => {
+    setPage(1);
     setPlatforms((current) => {
       const next = current.includes(code)
         ? current.filter((c) => c !== code)
@@ -118,7 +129,7 @@ export function PlayingNextWidget() {
   return (
     <div className="@container flex h-full flex-col gap-2">
       <div className="flex items-center gap-2">
-        <Tabs value={feed} onValueChange={(v) => setFeed(v as GameFeed)} className="min-w-0">
+        <Tabs value={feed} onValueChange={(v) => changeFeed(v as GameFeed)} className="min-w-0">
           <TabsList>
             {FEEDS.map((f) => (
               <TabsTrigger key={f.code} value={f.code}>
@@ -160,6 +171,7 @@ export function PlayingNextWidget() {
             variant="ghost"
             className="h-6 px-2 text-[11px] text-muted-foreground"
             onClick={() => {
+              setPage(1);
               setPlatforms([]);
               localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
             }}
@@ -244,6 +256,15 @@ export function PlayingNextWidget() {
           </ul>
         )}
       </div>
+
+      {!message && (
+        <Pager
+          page={data?.page ?? 1}
+          totalPages={data?.totalPages ?? 1}
+          onChange={setPage}
+          disabled={isFetching}
+        />
+      )}
 
       <p className="text-[11px] text-muted-foreground">Data from IGDB</p>
     </div>
