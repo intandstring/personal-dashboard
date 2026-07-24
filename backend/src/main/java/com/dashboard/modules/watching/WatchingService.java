@@ -3,6 +3,7 @@ package com.dashboard.modules.watching;
 import com.dashboard.core.cache.TtlCache;
 import com.dashboard.core.error.BadRequestException;
 import com.dashboard.core.error.NotFoundException;
+import com.dashboard.core.lookup.EndDateRule;
 import com.dashboard.core.page.PageDto;
 import java.time.Clock;
 import java.time.Duration;
@@ -232,9 +233,6 @@ public class WatchingService {
             return;
         }
         WatchStatus status = statusRepository.findById(request.status()).orElseThrow();
-        if (!status.hasEndDate()) {
-            throw new BadRequestException(
-                    "An item with status '%s' cannot have an end date".formatted(status.getLabel()));
-        }
+        EndDateRule.requireAllowed(status.hasEndDate(), status.getLabel(), "An item");
     }
 }

@@ -1,9 +1,6 @@
 package com.dashboard.modules.fitness;
 
-import java.util.List;
-import org.springframework.data.jpa.repository.JpaRepository;
+import com.dashboard.core.lookup.LookupRepository;
 
-public interface WorkoutTypeRepository extends JpaRepository<WorkoutType, String> {
-
-    List<WorkoutType> findAllByOrderBySortOrderAsc();
+public interface WorkoutTypeRepository extends LookupRepository<WorkoutType> {
 }

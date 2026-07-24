@@ -1,9 +1,6 @@
 package com.dashboard.modules.planner;
 
-import java.util.List;
-import org.springframework.data.jpa.repository.JpaRepository;
+import com.dashboard.core.lookup.LookupRepository;
 
-public interface PlannerCategoryRepository extends JpaRepository<PlannerCategory, String> {
-
-    List<PlannerCategory> findAllByOrderBySortOrderAsc();
+public interface PlannerCategoryRepository extends LookupRepository<PlannerCategory> {
 }

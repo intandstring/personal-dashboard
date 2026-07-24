@@ -1,9 +1,6 @@
 package com.dashboard.modules.games;
 
-import java.util.List;
-import org.springframework.data.jpa.repository.JpaRepository;
+import com.dashboard.core.lookup.LookupRepository;
 
-public interface GamePlatformRepository extends JpaRepository<GamePlatform, String> {
-
-    List<GamePlatform> findAllByOrderBySortOrderAsc();
+public interface GamePlatformRepository extends LookupRepository<GamePlatform> {
 }
