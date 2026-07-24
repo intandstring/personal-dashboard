@@ -6,6 +6,7 @@ import {
   useUpdatePlannerEvent,
 } from "@/api/planner";
 import type { PlannerEvent, PlannerEventRequest } from "@/api/types/planner";
+import { defaultCode } from "@/api/types/lookup";
 import { paletteColor } from "@/lib/palette";
 import { useReseedOnOpen } from "@/hooks/useReseedOnOpen";
 import { OptionalDateField } from "@/components/OptionalDateField";
@@ -71,7 +72,7 @@ export function PlannerEventDialog({
   const deleteEvent = useDeletePlannerEvent();
 
   const { data: categories } = usePlannerCategories();
-  const defaultCategory = (categories ?? []).find((c) => c.isDefault)?.code ?? "";
+  const defaultCategory = defaultCode(categories);
 
   const editing = dialog.event;
   const [title, setTitle] = useState("");

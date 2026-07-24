@@ -60,10 +60,6 @@ export function useGameSearch(query: string) {
 }
 
 /**
- * Time-to-beat for a picked game; best-effort, so failures are swallowed and
- * the pick simply fills in without an hours figure.
- */
-/**
  * One IGDB discovery feed for the Playing Next widget. The backend caches each
  * feed for hours, so the long staleTime here just avoids a pointless round trip
  * when the tab is switched back and forth. `retry: false` for the same reason
@@ -88,6 +84,10 @@ export function useGameDiscover(feed: GameFeed, platforms: string[] = [], page =
   });
 }
 
+/**
+ * Time-to-beat for a picked game; best-effort, so failures are swallowed and
+ * the pick simply fills in without an hours figure.
+ */
 export async function fetchTimeToBeat(igdbId: number): Promise<number | null> {
   try {
     const result = await api<{ hoursToBeat: number | null }>(`/api/games/time-to-beat/${igdbId}`);

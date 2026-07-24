@@ -9,6 +9,7 @@ import {
   useUpdateBudgetEntry,
 } from "@/api/budget";
 import type { BudgetCategoryValue, BudgetEntry, BudgetEntryRequest } from "@/api/types/budget";
+import { defaultCode } from "@/api/types/lookup";
 import { lookupIcon } from "./lookupIcons";
 import { tooltipTheme } from "./chartTheme";
 import { NEUTRAL, paletteColor } from "@/lib/palette";
@@ -305,7 +306,7 @@ function EntryDialog({
 
   const editing = dialog !== null && dialog !== "new" ? dialog : null;
   const open = dialog !== null;
-  const defaultCategory = categories.find((c) => c.isDefault)?.code ?? "";
+  const defaultCategory = defaultCode(categories);
 
   const [category, setCategory] = useState("");
   const [amount, setAmount] = useState("");

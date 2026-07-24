@@ -10,6 +10,7 @@ import {
 } from "recharts";
 import { useWorkouts, useWorkoutTypes } from "@/api/fitness";
 import { defaultCode } from "@/api/types/lookup";
+import { isoDate } from "@/lib/date";
 import { lookupIcon } from "./lookupIcons";
 import { tooltipTheme } from "./chartTheme";
 
@@ -26,13 +27,6 @@ const DEFAULT_RANGE = 56;
 
 const selectClass =
   "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
-
-function isoDate(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
 
 export function FitnessTrendWidget() {
   const [rangeDays, setRangeDays] = useState<number>(DEFAULT_RANGE);

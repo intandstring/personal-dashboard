@@ -22,8 +22,9 @@ import { useReseedOnOpen } from "@/hooks/useReseedOnOpen";
 import { MediaSearchPicker } from "@/components/MediaSearchPicker";
 import { OptionalDateField } from "@/components/OptionalDateField";
 import type { LookupValue } from "@/api/types/lookup";
-import { defaultCode } from "@/api/types/lookup";
+import { defaultCode, lookupLabel } from "@/api/types/lookup";
 import { lookupIcon } from "./lookupIcons";
+import { statusBadge } from "./statusBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,17 +46,6 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 
 type Filter = GameStatus | "ALL";
-
-// Kept in code rather than the lookup table: Tailwind only emits classes it can
-// see in source, so class names stored in the database would be purged.
-const STATUS_BADGE: Record<string, string> = {
-  PLAYING: "bg-green-500/15 text-green-700 dark:text-green-400",
-  FINISHED: "bg-blue-500/15 text-blue-700 dark:text-blue-400",
-  BACKLOG: "bg-muted text-muted-foreground",
-  DROPPED: "bg-red-500/15 text-red-700 dark:text-red-400",
-};
-
-const statusBadge = (code: string) => STATUS_BADGE[code] ?? "bg-muted text-muted-foreground";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
                 "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -221,8 +211,7 @@ export function GameLibraryWidget() {
   const { data: games } = useGames(filter === "ALL" ? undefined : filter);
   const { data: statuses } = useGameStatuses();
   const { data: platforms } = useGamePlatforms();
-  const statusLabel = (code: string) =>
-    (statuses ?? []).find((s) => s.code === code)?.label ?? code;
+  const statusLabel = (code: string) => lookupLabel(statuses, code);
 
   return (
     <div className="flex h-full flex-col gap-2">
