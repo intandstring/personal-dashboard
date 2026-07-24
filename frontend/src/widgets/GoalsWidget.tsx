@@ -233,6 +233,9 @@ function GoalDialog({ goal, onClose }: { goal: Goal | null | "new"; onClose: () 
   const [lastKey, setLastKey] = useState("");
 
   // Status list arrives asynchronously, so key on it too.
+  // Closing clears the seed key, so reopening — even for another new goal —
+  // always re-seeds instead of keeping the last one's typed-in values.
+  if (!open && lastKey !== "") setLastKey("");
   const key = `${open}-${editing?.id ?? "new"}-${defaultStatus}`;
   if (open && key !== lastKey) {
     setLastKey(key);
@@ -369,6 +372,7 @@ function LogProgressDialog({ goal, onClose }: { goal: Goal | null; onClose: () =
   const [note, setNote] = useState("");
   const [lastKey, setLastKey] = useState("");
 
+  if (!goal && lastKey !== "") setLastKey("");
   const key = goal ? `log-${goal.id}` : "";
   if (goal && key !== lastKey) {
     setLastKey(key);

@@ -314,6 +314,9 @@ function EntryDialog({
 
   // Re-seed form state when the dialog opens for a different target; the
   // category list arrives asynchronously, so key on its default too.
+  // Closing clears the seed key, so reopening — even to add another entry —
+  // always re-seeds instead of keeping the last one's typed-in values.
+  if (!open && lastKey !== "") setLastKey("");
   const key = `${open}-${editing?.id ?? "new"}-${defaultDate}-${defaultCategory}`;
   if (open && key !== lastKey) {
     setLastKey(key);

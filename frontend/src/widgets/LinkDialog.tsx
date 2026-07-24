@@ -39,6 +39,9 @@ export function LinkDialog({
   const [tags, setTags] = useState<string[]>([]);
   const [lastKey, setLastKey] = useState("");
 
+  // Closing clears the seed key, so reopening — even to add another link —
+  // always re-seeds instead of keeping the last one's typed-in values.
+  if (!dialog.open && lastKey !== "") setLastKey("");
   const key = `${dialog.open}-${editing?.id ?? "new"}`;
   if (dialog.open && key !== lastKey) {
     setLastKey(key);

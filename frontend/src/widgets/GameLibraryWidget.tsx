@@ -504,6 +504,9 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
   const endDateLabel = (statuses ?? []).find((s) => s.code === status)?.endDateLabel;
 
   // Status list arrives asynchronously, so key on it too.
+  // Closing clears the seed key, so reopening — even to add another game —
+  // always re-seeds instead of keeping the last one's typed-in values.
+  if (!open && lastKey !== "") setLastKey("");
   const key = `${open}-${editing?.id ?? "new"}-${defaultStatus}`;
   if (open && key !== lastKey) {
     setLastKey(key);

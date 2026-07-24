@@ -83,6 +83,9 @@ export function PlannerEventDialog({
 
   // Re-seed form state each time the dialog opens for a different target.
   // Categories arrive asynchronously, so key on the default too.
+  // Closing clears the seed key, so reopening — even to add another event —
+  // always re-seeds instead of keeping the last one's typed-in values.
+  if (!dialog.open && lastKey !== "") setLastKey("");
   const key = `${dialog.open}-${editing?.id ?? "new"}-${dialog.date}-${defaultCategory}`;
   if (dialog.open && key !== lastKey) {
     setLastKey(key);
