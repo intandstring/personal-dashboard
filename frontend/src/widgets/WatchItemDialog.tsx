@@ -20,6 +20,7 @@ import { MEDIA_MOVIE, MEDIA_TV } from "@/api/types/watching";
 import { defaultCode } from "@/api/types/lookup";
 import { tmdbPoster, tmdbProviderLogo } from "@/lib/artwork";
 import { MediaSearchPicker } from "@/components/MediaSearchPicker";
+import { OptionalDateField } from "@/components/OptionalDateField";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -386,27 +387,23 @@ export function WatchItemDialog({
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-2">
-              <Label htmlFor="watch-started">Started</Label>
-              <Input
-                id="watch-started"
-                type="date"
-                value={startedAt}
-                onChange={(e) => setStartedAt(e.target.value)}
-              />
-            </div>
+            <OptionalDateField
+              id="watch-started"
+              label="Started"
+              value={startedAt}
+              onChange={setStartedAt}
+              resetKey={key}
+            />
             {/* Only a status that names an end date offers one — the label is
                 the status's own word for it ("Finished", "Dropped"). */}
             {endDateLabel && (
-              <div className="grid gap-2">
-                <Label htmlFor="watch-ended">{endDateLabel}</Label>
-                <Input
-                  id="watch-ended"
-                  type="date"
-                  value={endedAt}
-                  onChange={(e) => setEndedAt(e.target.value)}
-                />
-              </div>
+              <OptionalDateField
+                id="watch-ended"
+                label={endDateLabel}
+                value={endedAt}
+                onChange={setEndedAt}
+                resetKey={key}
+              />
             )}
           </div>
 

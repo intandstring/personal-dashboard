@@ -39,3 +39,7 @@ A modular personal dashboard built in phases (see the implementation plan): Spri
 - DTOs only at the API boundary; JPA entities are never serialized directly
 - Spring profiles: `local` (Vite dev server + proxy) and `docker`
 - Commit at the end of each phase with message `Phase N: <summary>`
+
+## Design language
+
+- **Optional dates are never prefilled — an unset optional date reads as blank.** A bare `<input type="date">` renders *today's* date when empty in some browsers, which looks like a value the user chose. So optional date fields use `components/OptionalDateField.tsx`: unset, it shows an "Add …" button; the date input appears only once the user opts in, with a clear (×) to unset it again. Required dates with a sensible default (a new planner event's start date defaulting to today) are fine as plain inputs — this rule is about *optional* fields that should read as empty. More generally: never show a default the user didn't pick as if they picked it.

@@ -7,6 +7,7 @@ import {
 } from "@/api/planner";
 import type { PlannerEvent, PlannerEventRequest } from "@/api/types/planner";
 import { paletteColor } from "@/lib/palette";
+import { OptionalDateField } from "@/components/OptionalDateField";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -205,19 +206,15 @@ export function PlannerEventDialog({
             </div>
             {/* Multi-day spans are all-day only; a timed event has no end date. */}
             {allDay && (
-              <div className="grid gap-2">
-                <Label htmlFor="event-end-date">
-                  End date<span className="font-normal text-muted-foreground"> — optional</span>
-                </Label>
-                <Input
-                  id="event-end-date"
-                  type="date"
-                  value={endDate}
-                  min={date || undefined}
-                  aria-invalid={spanInvalid || undefined}
-                  onChange={(e) => setEndDate(e.target.value)}
-                />
-              </div>
+              <OptionalDateField
+                id="event-end-date"
+                label="End date"
+                value={endDate}
+                onChange={setEndDate}
+                min={date || undefined}
+                resetKey={key}
+                invalid={spanInvalid}
+              />
             )}
           </div>
           {spanInvalid && (

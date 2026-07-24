@@ -19,6 +19,7 @@ import type {
 } from "@/api/types/games";
 import { igdbCover } from "@/lib/artwork";
 import { MediaSearchPicker } from "@/components/MediaSearchPicker";
+import { OptionalDateField } from "@/components/OptionalDateField";
 import type { LookupValue } from "@/api/types/lookup";
 import { defaultCode } from "@/api/types/lookup";
 import { lookupIcon } from "./lookupIcons";
@@ -712,27 +713,23 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
           <div className="grid grid-cols-2 gap-3">
             {/* Only statuses that track a start offer the field (game_status.tracks_started). */}
             {tracksStarted && (
-              <div className="grid gap-2">
-                <Label htmlFor="game-started">Started</Label>
-                <Input
-                  id="game-started"
-                  type="date"
-                  value={startedAt}
-                  onChange={(e) => setStartedAt(e.target.value)}
-                />
-              </div>
+              <OptionalDateField
+                id="game-started"
+                label="Started"
+                value={startedAt}
+                onChange={setStartedAt}
+                resetKey={key}
+              />
             )}
             {/* Only statuses that name an end date offer one (game_status.end_date_label). */}
             {endDateLabel && (
-              <div className="grid gap-2">
-                <Label htmlFor="game-ended">{endDateLabel}</Label>
-                <Input
-                  id="game-ended"
-                  type="date"
-                  value={endedAt}
-                  onChange={(e) => setEndedAt(e.target.value)}
-                />
-              </div>
+              <OptionalDateField
+                id="game-ended"
+                label={endDateLabel}
+                value={endedAt}
+                onChange={setEndedAt}
+                resetKey={key}
+              />
             )}
           </div>
           <div className="grid gap-2">
