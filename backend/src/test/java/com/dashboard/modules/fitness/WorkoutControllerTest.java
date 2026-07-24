@@ -31,7 +31,8 @@ class WorkoutControllerTest {
     private WorkoutService workoutService;
 
     private final WorkoutDto sample = new WorkoutDto(
-            1L, LocalDate.of(2026, 7, 18), "run", 42, 5.0, "easy pace", Instant.now());
+            1L, LocalDate.of(2026, 7, 18), "run", 42, java.time.LocalTime.of(7, 30),
+            5.0, "easy pace", Instant.now());
 
     @Test
     void listReturnsWorkoutsInRange() throws Exception {
@@ -41,7 +42,20 @@ class WorkoutControllerTest {
         mockMvc.perform(get("/api/fitness/workouts?from=2026-07-01&to=2026-07-31"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].type").value("run"))
-                .andExpect(jsonPath("$[0].durationMinutes").value(42));
+                .andExpect(jsonPath("$[0].durationMinutes").value(42))
+                .andExpect(jsonPath("$[0].startTime").value("07:30:00"));
+    }
+
+    @Test
+    void createAcceptsAStartTime() throws Exception {
+        when(workoutService.create(any())).thenReturn(sample);
+
+        mockMvc.perform(post("/api/fitness/workouts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-07-18\",\"type\":\"run\","
+                                + "\"durationMinutes\":42,\"startTime\":\"07:30\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.startTime").value("07:30:00"));
     }
 
     @Test

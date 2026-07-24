@@ -121,12 +121,16 @@ export function FitnessCalendarWidget() {
         const unit = type?.amountUnit;
         const amountPart =
           w.amount != null ? ` · ${w.amount.toLocaleString()}${unit ? ` ${unit}` : ""}` : "";
+        const clock = w.startTime ? w.startTime.slice(0, 5) : null;
+        const timePart = clock ? ` · ${clock}` : "";
         return {
           id: String(w.id),
-          title: `${type?.label ?? w.type} · ${spokenDuration(w.durationMinutes)}${amountPart}`,
-          start: w.date,
-          allDay: true,
-          extendedProps: { icon: type?.icon, durationMinutes: w.durationMinutes },
+          title: `${type?.label ?? w.type} · ${spokenDuration(w.durationMinutes)}${amountPart}${timePart}`,
+          // A recorded time makes the workout a timed event, so the day's
+          // entries order by when they happened; without one it stays all-day.
+          start: clock ? `${w.date}T${w.startTime}` : w.date,
+          allDay: !clock,
+          extendedProps: { icon: type?.icon, durationMinutes: w.durationMinutes, clock },
         };
       }),
     [workouts, typeByCode],
@@ -147,19 +151,22 @@ export function FitnessCalendarWidget() {
   // "type · duration · amount" stays in the event title, which the tooltip
   // shows on hover and screen readers announce.
   const renderEvent = (arg: EventContentArg) => {
-    const { icon, durationMinutes } = arg.event.extendedProps as {
+    const { icon, durationMinutes, clock } = arg.event.extendedProps as {
       icon?: string;
       durationMinutes: number;
+      clock?: string | null;
     };
     const Icon = lookupIcon(icon);
     return (
       <Tooltip>
         <TooltipTrigger
           render={
-            // Sized to fit the widest reading ("2:00") in a ~44px chip.
+            // Sized to fit the widest reading ("2:00") in a ~44px chip. When a
+            // time was recorded it takes the chip — that's the "when", which the
+            // duration (still in the tooltip) doesn't answer.
             <span className="inline-flex items-center gap-0.5 px-0.5 text-[11px] leading-none">
               <Icon className="size-3 shrink-0" />
-              <span className="whitespace-nowrap">{clockDuration(durationMinutes)}</span>
+              <span className="whitespace-nowrap">{clock ?? clockDuration(durationMinutes)}</span>
             </span>
           }
         />
@@ -215,6 +222,7 @@ function WorkoutDialog({ dialog, onClose }: { dialog: DialogState; onClose: () =
   const [date, setDate] = useState("");
   const [type, setType] = useState("");
   const [duration, setDuration] = useState("30");
+  const [time, setTime] = useState("");
   const [amount, setAmount] = useState("");
   const [notes, setNotes] = useState("");
   const [lastKey, setLastKey] = useState("");
@@ -230,6 +238,8 @@ function WorkoutDialog({ dialog, onClose }: { dialog: DialogState; onClose: () =
     setDate(editing?.date ?? dialog.date);
     setType(editing?.type ?? defaultType);
     setDuration(String(editing?.durationMinutes ?? 30));
+    // Native time input wants "HH:mm"; the API returns "HH:mm:ss".
+    setTime((editing?.startTime ?? "").slice(0, 5));
     setAmount(editing?.amount != null ? String(editing.amount) : "");
     setNotes(editing?.notes ?? "");
   }
@@ -241,6 +251,7 @@ function WorkoutDialog({ dialog, onClose }: { dialog: DialogState; onClose: () =
       date,
       type,
       durationMinutes: Number(duration) || 0,
+      startTime: time || null,
       amount: amount !== "" && Number(amount) > 0 ? Number(amount) : null,
       notes: notes || null,
     };
@@ -297,15 +308,28 @@ function WorkoutDialog({ dialog, onClose }: { dialog: DialogState; onClose: () =
               })}
             </div>
           </div>
-          <div className="grid gap-2">
-            <Label htmlFor="workout-duration">Duration (minutes)</Label>
-            <Input
-              id="workout-duration"
-              type="number"
-              min={1}
-              value={duration}
-              onChange={(e) => setDuration(e.target.value)}
-            />
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="workout-duration">Duration (minutes)</Label>
+              <Input
+                id="workout-duration"
+                type="number"
+                min={1}
+                value={duration}
+                onChange={(e) => setDuration(e.target.value)}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="workout-time">
+                Time<span className="font-normal text-muted-foreground"> — optional</span>
+              </Label>
+              <Input
+                id="workout-time"
+                type="time"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+              />
+            </div>
           </div>
           <div className="grid gap-2">
             <Label htmlFor="workout-amount">
