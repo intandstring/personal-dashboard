@@ -10,13 +10,14 @@ public record PlannerEventDto(
         String title,
         String category,
         LocalDate date,
+        LocalDate endDate,
         LocalTime startTime,
         LocalTime endTime,
         String notes) {
 
     static PlannerEventDto from(PlannerEvent event) {
         return new PlannerEventDto(
-                event.getId(), event.getTitle(), event.getCategory(), event.getDate(),
+                event.getId(), event.getTitle(), event.getCategory(), event.getDate(), event.getEndDate(),
                 event.getStartTime(), event.getEndTime(), event.getNotes());
     }
 }

@@ -28,7 +28,11 @@ class PlannerServiceTest {
     }
 
     private PlannerEventRequest request(LocalTime start, LocalTime end) {
-        return new PlannerEventRequest("Dentist", "HEALTH", DATE, start, end, null);
+        return new PlannerEventRequest("Dentist", "HEALTH", DATE, null, start, end, null);
+    }
+
+    private PlannerEventRequest allDay(LocalDate endDate) {
+        return new PlannerEventRequest("Trip", "HEALTH", DATE, endDate, null, null, null);
     }
 
     @Test
@@ -59,11 +63,41 @@ class PlannerServiceTest {
 
     @Test
     void rejectsUnknownCategory() {
-        var req = new PlannerEventRequest("Standup", "MEETING", DATE, null, null, null);
+        var req = new PlannerEventRequest("Standup", "MEETING", DATE, null, null, null, null);
 
         assertThatThrownBy(() -> service.create(req))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("MEETING");
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void createsAllDayMultiDayEvent() {
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        PlannerEventDto dto = service.create(allDay(DATE.plusDays(2)));
+
+        assertThat(dto.endDate()).isEqualTo(DATE.plusDays(2));
+        assertThat(dto.startTime()).isNull();
+    }
+
+    /** A clock time across several days is ambiguous, so timed spans are refused. */
+    @Test
+    void rejectsATimedEventThatSpansDays() {
+        var req = new PlannerEventRequest(
+                "Dentist", "HEALTH", DATE, DATE.plusDays(1), LocalTime.of(9, 0), null, null);
+
+        assertThatThrownBy(() -> service.create(req))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("can't span");
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void rejectsAnEndDateBeforeTheStart() {
+        assertThatThrownBy(() -> service.create(allDay(DATE.minusDays(1))))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("can't be before");
         verify(repository, never()).save(any());
     }
 }

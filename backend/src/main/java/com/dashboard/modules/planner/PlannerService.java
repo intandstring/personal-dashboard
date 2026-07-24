@@ -37,7 +37,7 @@ public class PlannerService {
     public PlannerEventDto create(PlannerEventRequest request) {
         validate(request);
         PlannerEvent event = new PlannerEvent(
-                request.title(), request.category(), request.date(),
+                request.title(), request.category(), request.date(), request.endDate(),
                 request.startTime(), request.endTime(), request.notes());
         return PlannerEventDto.from(repository.save(event));
     }
@@ -47,7 +47,7 @@ public class PlannerService {
         validate(request);
         PlannerEvent event = repository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Planner event %d not found".formatted(id)));
-        event.update(request.title(), request.category(), request.date(),
+        event.update(request.title(), request.category(), request.date(), request.endDate(),
                 request.startTime(), request.endTime(), request.notes());
         return PlannerEventDto.from(event);
     }
@@ -70,6 +70,16 @@ public class PlannerService {
         }
         if (request.endTime() != null && !request.endTime().isAfter(request.startTime())) {
             throw new BadRequestException("End time must be after the start time");
+        }
+        if (request.endDate() != null) {
+            // A clock time across several days is ambiguous, so only all-day
+            // events span; and the span can't run backwards.
+            if (request.startTime() != null) {
+                throw new BadRequestException("A timed event can't span multiple days");
+            }
+            if (request.endDate().isBefore(request.date())) {
+                throw new BadRequestException("The end date can't be before the start date");
+            }
         }
     }
 }
