@@ -33,6 +33,9 @@ export function PaneDialog({
   const [name, setName] = useState("");
   const [lastKey, setLastKey] = useState("");
 
+  // Closing clears the seed key, so reopening always re-seeds instead of
+  // keeping the last one's typed-in values.
+  if (!dialog.open && lastKey !== "") setLastKey("");
   const key = `${dialog.open}-${dialog.paneId ?? "new"}-${dialog.name}`;
   if (dialog.open && key !== lastKey) {
     setLastKey(key);

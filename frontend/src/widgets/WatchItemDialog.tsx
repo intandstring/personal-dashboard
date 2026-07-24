@@ -91,6 +91,9 @@ export function WatchItemDialog({
 
   // Re-seed form state each time the dialog opens for a different target.
   // Statuses arrive asynchronously, so key on the default too.
+  // Closing clears the seed key, so reopening — even to add another title —
+  // always re-seeds instead of keeping the last one's typed-in values.
+  if (!dialog.open && lastKey !== "") setLastKey("");
   const key = `${dialog.open}-${editing?.id ?? "new"}-${defaultStatus}`;
   if (dialog.open && key !== lastKey) {
     setLastKey(key);

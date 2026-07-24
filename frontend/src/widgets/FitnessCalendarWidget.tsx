@@ -221,6 +221,9 @@ function WorkoutDialog({ dialog, onClose }: { dialog: DialogState; onClose: () =
 
   // Re-seed form state each time the dialog opens for a different target.
   // The type list arrives asynchronously, so key on it too.
+  // Closing clears the seed key, so reopening — even to log another workout —
+  // always re-seeds instead of keeping the last one's typed-in values.
+  if (!dialog.open && lastKey !== "") setLastKey("");
   const key = `${dialog.open}-${editing?.id ?? "new"}-${dialog.date}-${defaultType}`;
   if (dialog.open && key !== lastKey) {
     setLastKey(key);
