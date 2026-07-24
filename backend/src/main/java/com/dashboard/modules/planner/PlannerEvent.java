@@ -11,9 +11,10 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 
 /**
- * One single-day planner event. Times are optional: no start time means an
- * all-day event, and an end time requires a start (enforced in the service
- * and by a DB check).
+ * One planner event. Times are optional: no start time means an all-day
+ * event, and an end time requires a start. An all-day event may span days
+ * via endDate (inclusive); a timed event stays single-day. All enforced in
+ * the service and by DB checks.
  */
 @Entity
 @Table(name = "planner_event")
@@ -32,6 +33,10 @@ public class PlannerEvent {
     @Column(nullable = false)
     private LocalDate date;
 
+    /** Last day the event covers (inclusive); null for a single-day event. */
+    @Column(name = "end_date")
+    private LocalDate endDate;
+
     @Column(name = "start_time")
     private LocalTime startTime;
 
@@ -47,22 +52,24 @@ public class PlannerEvent {
     protected PlannerEvent() {
     }
 
-    public PlannerEvent(String title, String category, LocalDate date,
+    public PlannerEvent(String title, String category, LocalDate date, LocalDate endDate,
                         LocalTime startTime, LocalTime endTime, String notes) {
         this.title = title;
         this.category = category;
         this.date = date;
+        this.endDate = endDate;
         this.startTime = startTime;
         this.endTime = endTime;
         this.notes = notes;
         this.createdAt = Instant.now();
     }
 
-    public void update(String title, String category, LocalDate date,
+    public void update(String title, String category, LocalDate date, LocalDate endDate,
                        LocalTime startTime, LocalTime endTime, String notes) {
         this.title = title;
         this.category = category;
         this.date = date;
+        this.endDate = endDate;
         this.startTime = startTime;
         this.endTime = endTime;
         this.notes = notes;
@@ -82,6 +89,10 @@ public class PlannerEvent {
 
     public LocalDate getDate() {
         return date;
+    }
+
+    public LocalDate getEndDate() {
+        return endDate;
     }
 
     public LocalTime getStartTime() {

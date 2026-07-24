@@ -75,6 +75,7 @@ export function PlannerEventDialog({
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
   const [date, setDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [allDay, setAllDay] = useState(true);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -92,6 +93,7 @@ export function PlannerEventDialog({
     setTitle(editing?.title ?? "");
     setCategory(editing?.category ?? defaultCategory);
     setDate(editing?.date ?? dialog.date);
+    setEndDate(editing?.endDate ?? "");
     // No start time is what "all day" means in storage; new events default to it.
     setAllDay(editing ? !editing.startTime : true);
     setStart(hhmm(editing?.startTime));
@@ -104,8 +106,14 @@ export function PlannerEventDialog({
     if (checked) {
       setStart("");
       setEnd("");
+    } else {
+      // A timed event can't span days, so switching to timed drops the end date.
+      setEndDate("");
     }
   };
+
+  // A multi-day span only exists for an all-day event and can't run backwards.
+  const spanInvalid = allDay && endDate !== "" && endDate < date;
 
   // Time rules only apply to a timed event; all-day skips them entirely.
   const startInvalid = !allDay && start !== "" && !TIME_RE.test(start);
@@ -128,6 +136,9 @@ export function PlannerEventDialog({
       title: title.trim(),
       category,
       date,
+      // A span only for an all-day event, and only when it actually reaches
+      // past the first day — otherwise it's just a single-day event.
+      endDate: allDay && endDate && endDate > date ? endDate : null,
       startTime: allDay ? null : start || null,
       endTime: allDay ? null : end || null,
       notes: notes.trim() || null,
@@ -182,15 +193,36 @@ export function PlannerEventDialog({
               ))}
             </div>
           </div>
-          <div className="grid gap-2">
-            <Label htmlFor="event-date">Date</Label>
-            <Input
-              id="event-date"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="event-date">{allDay ? "Start date" : "Date"}</Label>
+              <Input
+                id="event-date"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </div>
+            {/* Multi-day spans are all-day only; a timed event has no end date. */}
+            {allDay && (
+              <div className="grid gap-2">
+                <Label htmlFor="event-end-date">
+                  End date<span className="font-normal text-muted-foreground"> — optional</span>
+                </Label>
+                <Input
+                  id="event-end-date"
+                  type="date"
+                  value={endDate}
+                  min={date || undefined}
+                  aria-invalid={spanInvalid || undefined}
+                  onChange={(e) => setEndDate(e.target.value)}
+                />
+              </div>
+            )}
           </div>
+          {spanInvalid && (
+            <p className="text-xs text-destructive">The end date can't be before the start date.</p>
+          )}
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -258,7 +290,12 @@ export function PlannerEventDialog({
           <Button
             onClick={save}
             disabled={
-              !title.trim() || !date || !category || timeProblem !== null || startMissing
+              !title.trim() ||
+              !date ||
+              !category ||
+              timeProblem !== null ||
+              startMissing ||
+              spanInvalid
             }
           >
             Save

@@ -32,7 +32,7 @@ class PlannerControllerTest {
     private PlannerService plannerService;
 
     private final PlannerEventDto sample = new PlannerEventDto(
-            1L, "Dentist", "HEALTH", LocalDate.of(2026, 7, 20),
+            1L, "Dentist", "HEALTH", LocalDate.of(2026, 7, 20), null,
             LocalTime.of(9, 0), LocalTime.of(10, 30), null);
 
     @Test

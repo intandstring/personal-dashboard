@@ -25,6 +25,14 @@ function isoDate(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+/** Shift an ISO date by whole days, staying in the yyyy-MM-dd domain. */
+function shiftIso(iso: string, days: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return isoDate(new Date(y, m - 1, d + days));
+}
+const nextDay = (iso: string) => shiftIso(iso, 1);
+const prevDay = (iso: string) => shiftIso(iso, -1);
+
 export function PlannerWidget() {
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [dialog, setDialog] = useState<PlannerDialogState>(PLANNER_DIALOG_CLOSED);
@@ -46,6 +54,9 @@ export function PlannerWidget() {
         // A start time makes FullCalendar order the day's events; without one
         // the event is all-day and sorts first.
         start: e.startTime ? `${e.date}T${e.startTime}` : e.date,
+        // FullCalendar's all-day end is exclusive, so a span through endDate
+        // ends the day after. Only set it for a genuine multi-day event.
+        end: !e.startTime && e.endDate && e.endDate > e.date ? nextDay(e.endDate) : undefined,
         allDay: !e.startTime,
         extendedProps: {
           color: paletteColor(catByCode.get(e.category)?.color),
@@ -69,20 +80,26 @@ export function PlannerWidget() {
     if (event) setDialog({ open: true, event, date: event.date });
   };
 
-  // Dragging a chip to another day rewrites only the date; times ride along.
+  // Dragging a chip to another day rewrites the date; times ride along, and a
+  // multi-day span moves with it (FullCalendar hands back the shifted end,
+  // exclusive, so the inclusive end date is the day before).
   const onEventDrop = (arg: EventDropArg) => {
     const event = (events ?? []).find((e) => String(e.id) === arg.event.id);
     if (!event || !arg.event.start) {
       arg.revert();
       return;
     }
+    const start = isoDate(arg.event.start);
+    const endExclusive = arg.event.end ? isoDate(arg.event.end) : null;
+    const endDate = !event.startTime && endExclusive ? prevDay(endExclusive) : null;
     updateEvent.mutate(
       {
         id: event.id,
         request: {
           title: event.title,
           category: event.category,
-          date: isoDate(arg.event.start),
+          date: start,
+          endDate: endDate && endDate > start ? endDate : null,
           startTime: event.startTime ?? null,
           endTime: event.endTime ?? null,
           notes: event.notes ?? null,
