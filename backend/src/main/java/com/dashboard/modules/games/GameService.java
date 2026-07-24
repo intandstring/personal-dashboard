@@ -88,6 +88,7 @@ public class GameService {
             throw new BadRequestException("Unknown game platform '%s'".formatted(request.platform()));
         }
         requireEndDateAllowed(request);
+        requireStartDateAllowed(request);
     }
 
     /**
@@ -103,6 +104,22 @@ public class GameService {
         if (!status.hasEndDate()) {
             throw new BadRequestException(
                     "A game with status '%s' cannot have an end date".formatted(status.getLabel()));
+        }
+    }
+
+    /**
+     * A start date only belongs on a status that tracks one — a backlog game
+     * hasn't been started. Same shape as the end-date rule, so the field the UI
+     * hides can't be smuggled back in through the API.
+     */
+    private void requireStartDateAllowed(GameRequest request) {
+        if (request.startedAt() == null) {
+            return;
+        }
+        GameStatus status = statusRepository.findById(request.status()).orElseThrow();
+        if (!status.tracksStarted()) {
+            throw new BadRequestException(
+                    "A game with status '%s' has no start date".formatted(status.getLabel()));
         }
     }
 

@@ -425,7 +425,8 @@ function gameDate(game: Game, statuses?: GameStatusValue[]) {
 
 function GameDate({ game, statuses }: { game: Game; statuses?: GameStatusValue[] }) {
   const date = gameDate(game, statuses);
-  if (!date) return <>—</>;
+  // No date is left blank, not dashed — a backlog game simply has no date yet.
+  if (!date) return null;
   return <span className={date.isEnd ? "text-foreground" : undefined}>{date.text}</span>;
 }
 
@@ -499,9 +500,12 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
   const [query, setQuery] = useState("");
   const { data: searchResults, isFetching: searching, error: searchError } = useGameSearch(query);
 
-  // "Finished"/"Dropped"/undefined — the selected status decides whether this
-  // game has an end date at all, and what the field is called.
-  const endDateLabel = (statuses ?? []).find((s) => s.code === status)?.endDateLabel;
+  // The selected status decides whether this game has an end date (and what
+  // it's called) and whether it has a start date at all — a backlog game
+  // hasn't been started, so it shows no "Started" field.
+  const selectedStatus = (statuses ?? []).find((s) => s.code === status);
+  const endDateLabel = selectedStatus?.endDateLabel;
+  const tracksStarted = selectedStatus?.tracksStarted ?? true;
 
   // Status list arrives asynchronously, so key on it too.
   // Closing clears the seed key, so reopening — even to add another game —
@@ -553,7 +557,8 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
       status,
       rating: rating === "" ? null : Number(rating),
       hoursPlayed: Number(hours) || 0,
-      startedAt: startedAt || null,
+      // A status that doesn't track a start never sends one, whatever's in state.
+      startedAt: tracksStarted ? startedAt || null : null,
       // Statuses without an end date never send one, whatever was typed before.
       endedAt: endDateLabel ? endedAt || null : null,
       notes: notes || null,
@@ -705,15 +710,18 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-2">
-              <Label htmlFor="game-started">Started</Label>
-              <Input
-                id="game-started"
-                type="date"
-                value={startedAt}
-                onChange={(e) => setStartedAt(e.target.value)}
-              />
-            </div>
+            {/* Only statuses that track a start offer the field (game_status.tracks_started). */}
+            {tracksStarted && (
+              <div className="grid gap-2">
+                <Label htmlFor="game-started">Started</Label>
+                <Input
+                  id="game-started"
+                  type="date"
+                  value={startedAt}
+                  onChange={(e) => setStartedAt(e.target.value)}
+                />
+              </div>
+            )}
             {/* Only statuses that name an end date offer one (game_status.end_date_label). */}
             {endDateLabel && (
               <div className="grid gap-2">
