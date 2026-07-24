@@ -42,7 +42,7 @@ public class WorkoutService {
     public WorkoutDto create(WorkoutRequest request) {
         requireKnownType(request.type());
         Workout workout = new Workout(
-                request.date(), request.type(), request.durationMinutes(),
+                request.date(), request.type(), request.durationMinutes(), request.startTime(),
                 request.amount(), request.notes());
         return WorkoutDto.from(repository.save(workout));
     }
@@ -52,7 +52,7 @@ public class WorkoutService {
         requireKnownType(request.type());
         Workout workout = repository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Workout %d not found".formatted(id)));
-        workout.update(request.date(), request.type(), request.durationMinutes(),
+        workout.update(request.date(), request.type(), request.durationMinutes(), request.startTime(),
                 request.amount(), request.notes());
         return WorkoutDto.from(workout);
     }

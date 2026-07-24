@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 
 @Entity
 @Table(name = "workout")
@@ -26,6 +27,10 @@ public class Workout {
     @Column(name = "duration_minutes", nullable = false)
     private int durationMinutes;
 
+    /** Optional time of day the workout was done; null when not recorded. */
+    @Column(name = "start_time")
+    private LocalTime startTime;
+
     @Column
     private Double amount;
 
@@ -38,19 +43,23 @@ public class Workout {
     protected Workout() {
     }
 
-    public Workout(LocalDate date, String type, int durationMinutes, Double amount, String notes) {
+    public Workout(LocalDate date, String type, int durationMinutes, LocalTime startTime,
+                   Double amount, String notes) {
         this.date = date;
         this.type = type;
         this.durationMinutes = durationMinutes;
+        this.startTime = startTime;
         this.amount = amount;
         this.notes = notes;
         this.createdAt = Instant.now();
     }
 
-    public void update(LocalDate date, String type, int durationMinutes, Double amount, String notes) {
+    public void update(LocalDate date, String type, int durationMinutes, LocalTime startTime,
+                       Double amount, String notes) {
         this.date = date;
         this.type = type;
         this.durationMinutes = durationMinutes;
+        this.startTime = startTime;
         this.amount = amount;
         this.notes = notes;
     }
@@ -69,6 +78,10 @@ public class Workout {
 
     public int getDurationMinutes() {
         return durationMinutes;
+    }
+
+    public LocalTime getStartTime() {
+        return startTime;
     }
 
     public Double getAmount() {
