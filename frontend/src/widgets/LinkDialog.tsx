@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useCreateLink, useDeleteLink, useUpdateLink } from "@/api/links";
 import type { Link } from "@/api/types/links";
+import { useReseedOnOpen } from "@/hooks/useReseedOnOpen";
 import { TagInput } from "@/components/TagInput";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,19 +38,14 @@ export function LinkDialog({
   const [url, setUrl] = useState("");
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState<string[]>([]);
-  const [lastKey, setLastKey] = useState("");
 
-  // Closing clears the seed key, so reopening — even to add another link —
-  // always re-seeds instead of keeping the last one's typed-in values.
-  if (!dialog.open && lastKey !== "") setLastKey("");
   const key = `${dialog.open}-${editing?.id ?? "new"}`;
-  if (dialog.open && key !== lastKey) {
-    setLastKey(key);
+  useReseedOnOpen(dialog.open, key, () => {
     setName(editing?.name ?? "");
     setUrl(editing?.url ?? "");
     setDescription(editing?.description ?? "");
     setTags((editing?.tags ?? []).map((t) => t.name));
-  }
+  });
 
   const save = () => {
     const request = {

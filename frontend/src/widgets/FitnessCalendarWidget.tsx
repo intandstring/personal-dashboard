@@ -16,6 +16,7 @@ import {
 import type { Workout, WorkoutRequest } from "@/api/types/fitness";
 import type { WorkoutTypeValue } from "@/api/types/lookup";
 import { defaultCode } from "@/api/types/lookup";
+import { useReseedOnOpen } from "@/hooks/useReseedOnOpen";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -225,16 +226,10 @@ function WorkoutDialog({ dialog, onClose }: { dialog: DialogState; onClose: () =
   const [time, setTime] = useState("");
   const [amount, setAmount] = useState("");
   const [notes, setNotes] = useState("");
-  const [lastKey, setLastKey] = useState("");
 
-  // Re-seed form state each time the dialog opens for a different target.
   // The type list arrives asynchronously, so key on it too.
-  // Closing clears the seed key, so reopening — even to log another workout —
-  // always re-seeds instead of keeping the last one's typed-in values.
-  if (!dialog.open && lastKey !== "") setLastKey("");
   const key = `${dialog.open}-${editing?.id ?? "new"}-${dialog.date}-${defaultType}`;
-  if (dialog.open && key !== lastKey) {
-    setLastKey(key);
+  useReseedOnOpen(dialog.open, key, () => {
     setDate(editing?.date ?? dialog.date);
     setType(editing?.type ?? defaultType);
     setDuration(String(editing?.durationMinutes ?? 30));
@@ -242,7 +237,7 @@ function WorkoutDialog({ dialog, onClose }: { dialog: DialogState; onClose: () =
     setTime((editing?.startTime ?? "").slice(0, 5));
     setAmount(editing?.amount != null ? String(editing.amount) : "");
     setNotes(editing?.notes ?? "");
-  }
+  });
 
   const amountUnit = (types ?? []).find((t) => t.code === type)?.amountUnit;
 

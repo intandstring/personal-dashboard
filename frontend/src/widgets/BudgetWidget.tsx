@@ -12,6 +12,7 @@ import type { BudgetCategoryValue, BudgetEntry, BudgetEntryRequest } from "@/api
 import { lookupIcon } from "./lookupIcons";
 import { tooltipTheme } from "./chartTheme";
 import { NEUTRAL, paletteColor } from "@/lib/palette";
+import { useReseedOnOpen } from "@/hooks/useReseedOnOpen";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -310,21 +311,15 @@ function EntryDialog({
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
-  const [lastKey, setLastKey] = useState("");
 
-  // Re-seed form state when the dialog opens for a different target; the
-  // category list arrives asynchronously, so key on its default too.
-  // Closing clears the seed key, so reopening — even to add another entry —
-  // always re-seeds instead of keeping the last one's typed-in values.
-  if (!open && lastKey !== "") setLastKey("");
+  // The category list arrives asynchronously, so key on its default too.
   const key = `${open}-${editing?.id ?? "new"}-${defaultDate}-${defaultCategory}`;
-  if (open && key !== lastKey) {
-    setLastKey(key);
+  useReseedOnOpen(open, key, () => {
     setCategory(editing?.category ?? defaultCategory);
     setAmount(editing ? String(editing.amount) : "");
     setDate(editing?.date ?? defaultDate);
     setNote(editing?.note ?? "");
-  }
+  });
 
   const save = () => {
     const request: BudgetEntryRequest = {

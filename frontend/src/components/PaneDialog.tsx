@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useReseedOnOpen } from "@/hooks/useReseedOnOpen";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -31,16 +32,11 @@ export function PaneDialog({
 }) {
   const editing = dialog.paneId !== null;
   const [name, setName] = useState("");
-  const [lastKey, setLastKey] = useState("");
 
-  // Closing clears the seed key, so reopening always re-seeds instead of
-  // keeping the last one's typed-in values.
-  if (!dialog.open && lastKey !== "") setLastKey("");
   const key = `${dialog.open}-${dialog.paneId ?? "new"}-${dialog.name}`;
-  if (dialog.open && key !== lastKey) {
-    setLastKey(key);
+  useReseedOnOpen(dialog.open, key, () => {
     setName(dialog.name);
-  }
+  });
 
   const save = () => {
     const trimmed = name.trim();

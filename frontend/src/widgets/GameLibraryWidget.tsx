@@ -18,6 +18,7 @@ import type {
   GameStatusValue,
 } from "@/api/types/games";
 import { igdbCover } from "@/lib/artwork";
+import { useReseedOnOpen } from "@/hooks/useReseedOnOpen";
 import { MediaSearchPicker } from "@/components/MediaSearchPicker";
 import { OptionalDateField } from "@/components/OptionalDateField";
 import type { LookupValue } from "@/api/types/lookup";
@@ -489,7 +490,6 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
   const [startedAt, setStartedAt] = useState("");
   const [endedAt, setEndedAt] = useState("");
   const [notes, setNotes] = useState("");
-  const [lastKey, setLastKey] = useState("");
   // Metadata from IGDB; carried through a save but never typed by hand.
   const [igdbId, setIgdbId] = useState<number | null>(null);
   const [igdbCoverId, setIgdbCoverId] = useState<string | null>(null);
@@ -509,12 +509,8 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
   const tracksStarted = selectedStatus?.tracksStarted ?? true;
 
   // Status list arrives asynchronously, so key on it too.
-  // Closing clears the seed key, so reopening — even to add another game —
-  // always re-seeds instead of keeping the last one's typed-in values.
-  if (!open && lastKey !== "") setLastKey("");
   const key = `${open}-${editing?.id ?? "new"}-${defaultStatus}`;
-  if (open && key !== lastKey) {
-    setLastKey(key);
+  useReseedOnOpen(open, key, () => {
     setTitle(editing?.title ?? "");
     setPlatform(editing?.platform ?? "");
     setStatus(editing?.status ?? defaultStatus);
@@ -530,7 +526,7 @@ function GameDialog({ game, onClose }: { game: Game | null | "new"; onClose: () 
     setDeveloper(editing?.developer ?? null);
     setHoursToBeat(editing?.hoursToBeat ?? null);
     setQuery("");
-  }
+  });
 
   /**
    * Picking a search result fills the form and leaves it all editable — IGDB's

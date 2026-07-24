@@ -7,6 +7,7 @@ import {
 } from "@/api/planner";
 import type { PlannerEvent, PlannerEventRequest } from "@/api/types/planner";
 import { paletteColor } from "@/lib/palette";
+import { useReseedOnOpen } from "@/hooks/useReseedOnOpen";
 import { OptionalDateField } from "@/components/OptionalDateField";
 import { Button } from "@/components/ui/button";
 import {
@@ -81,16 +82,10 @@ export function PlannerEventDialog({
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [notes, setNotes] = useState("");
-  const [lastKey, setLastKey] = useState("");
 
-  // Re-seed form state each time the dialog opens for a different target.
   // Categories arrive asynchronously, so key on the default too.
-  // Closing clears the seed key, so reopening — even to add another event —
-  // always re-seeds instead of keeping the last one's typed-in values.
-  if (!dialog.open && lastKey !== "") setLastKey("");
   const key = `${dialog.open}-${editing?.id ?? "new"}-${dialog.date}-${defaultCategory}`;
-  if (dialog.open && key !== lastKey) {
-    setLastKey(key);
+  useReseedOnOpen(dialog.open, key, () => {
     setTitle(editing?.title ?? "");
     setCategory(editing?.category ?? defaultCategory);
     setDate(editing?.date ?? dialog.date);
@@ -100,7 +95,7 @@ export function PlannerEventDialog({
     setStart(hhmm(editing?.startTime));
     setEnd(hhmm(editing?.endTime));
     setNotes(editing?.notes ?? "");
-  }
+  });
 
   const toggleAllDay = (checked: boolean) => {
     setAllDay(checked);

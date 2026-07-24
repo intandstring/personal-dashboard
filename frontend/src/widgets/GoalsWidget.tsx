@@ -14,6 +14,7 @@ import {
 } from "@/api/goals";
 import { defaultCode } from "@/api/types/lookup";
 import type { Goal, GoalRequest, GoalStatus } from "@/api/types/goals";
+import { useReseedOnOpen } from "@/hooks/useReseedOnOpen";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -230,15 +231,10 @@ function GoalDialog({ goal, onClose }: { goal: Goal | null | "new"; onClose: () 
   const [unit, setUnit] = useState("");
   const [deadline, setDeadline] = useState("");
   const [status, setStatus] = useState<GoalStatus>("");
-  const [lastKey, setLastKey] = useState("");
 
   // Status list arrives asynchronously, so key on it too.
-  // Closing clears the seed key, so reopening — even for another new goal —
-  // always re-seeds instead of keeping the last one's typed-in values.
-  if (!open && lastKey !== "") setLastKey("");
   const key = `${open}-${editing?.id ?? "new"}-${defaultStatus}`;
-  if (open && key !== lastKey) {
-    setLastKey(key);
+  useReseedOnOpen(open, key, () => {
     setTitle(editing?.title ?? "");
     setDescription(editing?.description ?? "");
     setTarget(String(editing?.targetValue ?? 100));
@@ -246,7 +242,7 @@ function GoalDialog({ goal, onClose }: { goal: Goal | null | "new"; onClose: () 
     setUnit(editing?.unit ?? "");
     setDeadline(editing?.deadline ?? "");
     setStatus(editing?.status ?? defaultStatus);
-  }
+  });
 
   const save = () => {
     const request: GoalRequest = {
@@ -370,24 +366,18 @@ function LogProgressDialog({ goal, onClose }: { goal: Goal | null; onClose: () =
   const logProgress = useLogGoalProgress();
   const [value, setValue] = useState("");
   const [note, setNote] = useState("");
-  const [lastKey, setLastKey] = useState("");
 
-  if (!goal && lastKey !== "") setLastKey("");
   const key = goal ? `log-${goal.id}` : "";
-  if (goal && key !== lastKey) {
-    setLastKey(key);
-    setValue(String(goal.currentValue));
+  useReseedOnOpen(goal !== null, key, () => {
+    setValue(String(goal?.currentValue ?? 0));
     setNote("");
-  }
+  });
 
   const save = () => {
     if (!goal) return;
     logProgress
       .mutateAsync({ goalId: goal.id, request: { value: Number(value) || 0, note: note || null } })
-      .then(() => {
-        setLastKey("");
-        onClose();
-      });
+      .then(onClose);
   };
 
   return (
