@@ -85,8 +85,8 @@ public class WatchingService {
                 request.title(), request.mediaType(), request.status(), request.tmdbId(),
                 request.posterPath(), request.releaseYear(), request.overview(), request.rating(),
                 request.tmdbRating(), request.season(), request.episode(), request.totalSeasons(),
-                request.seasonEpisodeCounts(), request.startedAt(), request.endedAt(),
-                request.notes());
+                request.seasonEpisodeCounts(), request.seriesEnded(), request.startedAt(),
+                request.endedAt(), request.notes());
         return WatchItemDto.from(repository.save(item));
     }
 
@@ -101,7 +101,7 @@ public class WatchingService {
                 request.title(), request.status(), request.posterPath(), request.releaseYear(),
                 request.overview(), request.rating(), request.tmdbRating(), request.season(),
                 request.episode(), request.totalSeasons(), request.seasonEpisodeCounts(),
-                request.startedAt(), request.endedAt(), request.notes());
+                request.seriesEnded(), request.startedAt(), request.endedAt(), request.notes());
         return WatchItemDto.from(item);
     }
 

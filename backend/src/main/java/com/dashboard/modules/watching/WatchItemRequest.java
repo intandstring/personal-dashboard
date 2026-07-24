@@ -24,6 +24,7 @@ public record WatchItemRequest(
         @PositiveOrZero Integer episode,
         @PositiveOrZero Integer totalSeasons,
         Map<Integer, Integer> seasonEpisodeCounts,
+        Boolean seriesEnded,
         LocalDate startedAt,
         LocalDate endedAt,
         String notes) {

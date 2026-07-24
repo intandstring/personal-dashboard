@@ -32,7 +32,7 @@ class WatchingControllerTest {
 
     private final WatchItemDto series = new WatchItemDto(
             1L, "Severance", "TV", "WATCHING", 95396, "/abc.jpg", 2022, "Work-life balance.",
-            null, 8.4, 2, 5, 2, Map.of(1, 9, 2, 10), null, null, null);
+            null, 8.4, 2, 5, 2, Map.of(1, 9, 2, 10), null, null, null, null);
 
     @Test
     void listFiltersByStatus() throws Exception {
@@ -157,7 +157,7 @@ class WatchingControllerTest {
     @Test
     void seasonsExposePerSeasonEpisodeCounts() throws Exception {
         when(watchingService.seriesInfo(95396))
-                .thenReturn(new TmdbClient.SeriesInfo(2, Map.of(1, 9, 2, 10)));
+                .thenReturn(new TmdbClient.SeriesInfo(2, Map.of(1, 9, 2, 10), true));
 
         mockMvc.perform(get("/api/watching/series/95396/seasons"))
                 .andExpect(status().isOk())

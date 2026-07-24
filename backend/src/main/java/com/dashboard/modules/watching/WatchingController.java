@@ -63,11 +63,12 @@ public class WatchingController {
     @GetMapping("/series/{tmdbId}/seasons")
     public SeriesInfoDto seasons(@PathVariable int tmdbId) {
         TmdbClient.SeriesInfo info = watchingService.seriesInfo(tmdbId);
-        return new SeriesInfoDto(info.totalSeasons(), info.episodeCounts());
+        return new SeriesInfoDto(info.totalSeasons(), info.episodeCounts(), info.seriesEnded());
     }
 
     /** A record rather than a Map: TMDB can legitimately report no season count. */
-    public record SeriesInfoDto(Integer totalSeasons, Map<Integer, Integer> episodeCounts) {}
+    public record SeriesInfoDto(
+            Integer totalSeasons, Map<Integer, Integer> episodeCounts, Boolean seriesEnded) {}
 
     /** Streaming availability for a title, in the configured region. */
     @GetMapping("/{mediaType}/{tmdbId}/providers")

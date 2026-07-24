@@ -32,6 +32,8 @@ export interface WatchItem {
   episode: number | null;
   totalSeasons: number | null;
   seasonEpisodeCounts: SeasonEpisodeCounts | null;
+  /** Whether TMDB says the series has finished airing; null when unknown. */
+  seriesEnded: boolean | null;
   startedAt: string | null;
   endedAt: string | null;
   notes: string | null;
@@ -51,6 +53,7 @@ export interface WatchItemRequest {
   episode?: number | null;
   totalSeasons?: number | null;
   seasonEpisodeCounts?: SeasonEpisodeCounts | null;
+  seriesEnded?: boolean | null;
   startedAt?: string | null;
   endedAt?: string | null;
   notes?: string | null;
@@ -72,6 +75,7 @@ export interface MediaSearchResult {
 export interface SeriesInfo {
   totalSeasons: number | null;
   episodeCounts: SeasonEpisodeCounts;
+  seriesEnded: boolean | null;
 }
 
 /** One streaming service a title is available on, for "where to watch". */
@@ -91,6 +95,8 @@ export type WatchFeed = typeof FEED_TRENDING | typeof FEED_TOP_RATED;
 
 /** Items in this status are the ones showing episode progress. */
 export const STATUS_WATCHING = "WATCHING";
+/** Where a series lands once its final episode is watched. */
+export const STATUS_FINISHED = "FINISHED";
 
 /**
  * Watch statuses carry an extra column: endDateLabel names the status's end

@@ -108,7 +108,7 @@ class WatchingServiceTest {
 
     private static WatchItemRequest request(String title, String mediaType, String status) {
         return new WatchItemRequest(title, mediaType, status, null, null, null, null, null,
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null);
     }
 
     @Test
@@ -116,7 +116,7 @@ class WatchingServiceTest {
         knownStatus("WATCHING", "Watching", null);
         WatchItemRequest request = new WatchItemRequest(
                 "Dune", WatchItem.MOVIE, "WATCHING", null, null, null, null, null,
-                null, 1, 3, null, null, null, null, null);
+                null, 1, 3, null, null, null, null, null, null);
 
         assertThatThrownBy(() -> service.create(request))
                 .isInstanceOf(BadRequestException.class)
@@ -130,7 +130,7 @@ class WatchingServiceTest {
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         WatchItemRequest request = new WatchItemRequest(
                 "Severance", WatchItem.TV, "WATCHING", null, null, null, null, null,
-                null, 2, 5, 2, null, null, null, null);
+                null, 2, 5, 2, null, null, null, null, null);
 
         WatchItemDto created = service.create(request);
 
@@ -145,7 +145,7 @@ class WatchingServiceTest {
         Map<Integer, Integer> counts = Map.of(1, 8, 2, 10);
         WatchItemRequest request = new WatchItemRequest(
                 "Severance", WatchItem.TV, "WATCHING", 95396, null, null, null, null,
-                8.4, 2, 5, 2, counts, null, null, null);
+                8.4, 2, 5, 2, counts, null, null, null, null);
 
         WatchItemDto created = service.create(request);
 
@@ -158,7 +158,7 @@ class WatchingServiceTest {
         knownStatus("WATCHING", "Watching", null);
         WatchItemRequest request = new WatchItemRequest(
                 "Severance", WatchItem.TV, "WATCHING", null, null, null, null, null,
-                null, null, null, null, null, null, LocalDate.of(2026, 7, 1), null);
+                null, null, null, null, null, null, null, LocalDate.of(2026, 7, 1), null);
 
         assertThatThrownBy(() -> service.create(request))
                 .isInstanceOf(BadRequestException.class)
@@ -172,7 +172,7 @@ class WatchingServiceTest {
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         WatchItemRequest request = new WatchItemRequest(
                 "Dune", WatchItem.MOVIE, "FINISHED", null, null, null, null, null,
-                null, null, null, null, null, null, LocalDate.of(2026, 7, 1), null);
+                null, null, null, null, null, null, null, LocalDate.of(2026, 7, 1), null);
 
         assertThat(service.create(request).endedAt()).isEqualTo(LocalDate.of(2026, 7, 1));
     }
@@ -200,7 +200,7 @@ class WatchingServiceTest {
         when(repository.existsByMediaTypeAndTmdbId(WatchItem.TV, 95396)).thenReturn(true);
         WatchItemRequest request = new WatchItemRequest(
                 "Severance", WatchItem.TV, "WATCHLIST", 95396, null, null, null, null,
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null);
 
         assertThatThrownBy(() -> service.create(request))
                 .isInstanceOf(BadRequestException.class)

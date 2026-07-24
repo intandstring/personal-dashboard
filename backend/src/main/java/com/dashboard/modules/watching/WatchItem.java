@@ -76,6 +76,14 @@ public class WatchItem {
     @Column(name = "season_episode_counts", columnDefinition = "jsonb")
     private Map<Integer, Integer> seasonEpisodeCounts;
 
+    /**
+     * Whether the series has finished airing, per TMDB. Null when unknown.
+     * This is what makes auto-finishing safe: reaching the last aired episode
+     * of a returning series is not the same as reaching the end of the show.
+     */
+    @Column(name = "series_ended")
+    private Boolean seriesEnded;
+
     @Column(name = "started_at")
     private LocalDate startedAt;
 
@@ -92,13 +100,14 @@ public class WatchItem {
     public WatchItem(String title, String mediaType, String status, Integer tmdbId,
                      String posterPath, Integer releaseYear, String overview, Integer rating,
                      Double tmdbRating, Integer season, Integer episode, Integer totalSeasons,
-                     Map<Integer, Integer> seasonEpisodeCounts,
+                     Map<Integer, Integer> seasonEpisodeCounts, Boolean seriesEnded,
                      LocalDate startedAt, LocalDate endedAt, String notes) {
         this.title = title;
         this.mediaType = mediaType;
         this.tmdbId = tmdbId;
         apply(status, posterPath, releaseYear, overview, rating, tmdbRating,
-                season, episode, totalSeasons, seasonEpisodeCounts, startedAt, endedAt, notes);
+                season, episode, totalSeasons, seasonEpisodeCounts, seriesEnded,
+                startedAt, endedAt, notes);
     }
 
     /**
@@ -109,16 +118,17 @@ public class WatchItem {
     public void update(String title, String status, String posterPath, Integer releaseYear,
                        String overview, Integer rating, Double tmdbRating, Integer season,
                        Integer episode, Integer totalSeasons, Map<Integer, Integer> seasonEpisodeCounts,
-                       LocalDate startedAt, LocalDate endedAt, String notes) {
+                       Boolean seriesEnded, LocalDate startedAt, LocalDate endedAt, String notes) {
         this.title = title;
         apply(status, posterPath, releaseYear, overview, rating, tmdbRating,
-                season, episode, totalSeasons, seasonEpisodeCounts, startedAt, endedAt, notes);
+                season, episode, totalSeasons, seasonEpisodeCounts, seriesEnded,
+                startedAt, endedAt, notes);
     }
 
     private void apply(String status, String posterPath, Integer releaseYear, String overview,
                        Integer rating, Double tmdbRating, Integer season, Integer episode,
                        Integer totalSeasons, Map<Integer, Integer> seasonEpisodeCounts,
-                       LocalDate startedAt, LocalDate endedAt, String notes) {
+                       Boolean seriesEnded, LocalDate startedAt, LocalDate endedAt, String notes) {
         this.status = status;
         this.posterPath = posterPath;
         this.releaseYear = releaseYear;
@@ -129,6 +139,7 @@ public class WatchItem {
         this.episode = episode;
         this.totalSeasons = totalSeasons;
         this.seasonEpisodeCounts = seasonEpisodeCounts;
+        this.seriesEnded = seriesEnded;
         this.startedAt = startedAt;
         this.endedAt = endedAt;
         this.notes = notes;
@@ -192,6 +203,10 @@ public class WatchItem {
 
     public Map<Integer, Integer> getSeasonEpisodeCounts() {
         return seasonEpisodeCounts;
+    }
+
+    public Boolean getSeriesEnded() {
+        return seriesEnded;
     }
 
     public LocalDate getStartedAt() {

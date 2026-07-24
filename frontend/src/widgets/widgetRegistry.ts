@@ -11,6 +11,7 @@ import {
   LineChart,
   Library,
   Link2,
+  MonitorPlay,
   NotebookPen,
   Rocket,
   Sparkles,
@@ -29,6 +30,7 @@ import { HelloWidget } from "./HelloWidget";
 import { JournalWidget } from "./JournalWidget";
 import { LinksWidget } from "./LinksWidget";
 import { NowPlayingWidget } from "./NowPlayingWidget";
+import { NowWatchingWidget } from "./NowWatchingWidget";
 import { PlannerWidget } from "./PlannerWidget";
 import { PlayingNextWidget } from "./PlayingNextWidget";
 import { TodayWidget } from "./TodayWidget";
@@ -71,6 +73,12 @@ export const widgetRegistry: Record<string, WidgetDefinition> = {
     title: "Now Playing",
     defaultSize: { w: 3, h: 3 },
     icon: Gamepad2,
+  },
+  "now-watching": {
+    component: NowWatchingWidget,
+    title: "Now Watching",
+    defaultSize: { w: 3, h: 3 },
+    icon: MonitorPlay,
   },
   "game-library": {
     component: GameLibraryWidget,

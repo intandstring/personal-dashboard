@@ -160,7 +160,7 @@ public class TmdbClient {
             throw new UpstreamException("Series lookup is unavailable", e);
         }
         if (response == null) {
-            return new SeriesInfo(null, Map.of());
+            return new SeriesInfo(null, Map.of(), null);
         }
         Map<Integer, Integer> counts = new LinkedHashMap<>();
         if (response.seasons() != null) {
@@ -171,7 +171,20 @@ public class TmdbClient {
                 }
             }
         }
-        return new SeriesInfo(response.numberOfSeasons(), counts);
+        return new SeriesInfo(response.numberOfSeasons(), counts, hasEnded(response.status()));
+    }
+
+    /**
+     * TMDB reports "Returning Series", "Ended", "Canceled", "In Production" and
+     * friends; only the last two of those first three mean the show is over.
+     * Null when TMDB says nothing, so "unknown" stays distinct from "still running".
+     */
+    private static Boolean hasEnded(String status) {
+        if (status == null || status.isBlank()) {
+            return null;
+        }
+        return "Ended".equalsIgnoreCase(status) || "Canceled".equalsIgnoreCase(status)
+                || "Cancelled".equalsIgnoreCase(status);
     }
 
     /**
@@ -256,8 +269,12 @@ public class TmdbClient {
         }
     }
 
-    /** Season count and per-season episode counts, keyed by season number. */
-    public record SeriesInfo(Integer totalSeasons, Map<Integer, Integer> episodeCounts) {}
+    /**
+     * Season count, per-season episode counts keyed by season number, and
+     * whether the series has finished airing (null when TMDB doesn't say).
+     */
+    public record SeriesInfo(
+            Integer totalSeasons, Map<Integer, Integer> episodeCounts, Boolean seriesEnded) {}
 
     // Raw upstream shapes, flattened above.
 
@@ -280,6 +297,7 @@ public class TmdbClient {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record TvDetailsResponse(
             @JsonProperty("number_of_seasons") Integer numberOfSeasons,
+            String status,
             List<Season> seasons) {
 
         @JsonIgnoreProperties(ignoreUnknown = true)

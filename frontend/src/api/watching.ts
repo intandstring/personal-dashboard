@@ -93,7 +93,7 @@ export async function fetchSeriesInfo(tmdbId: number): Promise<SeriesInfo> {
   try {
     return await api<SeriesInfo>(`/api/watching/series/${tmdbId}/seasons`);
   } catch {
-    return { totalSeasons: null, episodeCounts: {} };
+    return { totalSeasons: null, episodeCounts: {}, seriesEnded: null };
   }
 }
 
@@ -143,6 +143,7 @@ export function watchItemToRequest(item: WatchItem): WatchItemRequest {
     episode: item.episode,
     totalSeasons: item.totalSeasons,
     seasonEpisodeCounts: item.seasonEpisodeCounts,
+    seriesEnded: item.seriesEnded,
     startedAt: item.startedAt,
     endedAt: item.endedAt,
     notes: item.notes,

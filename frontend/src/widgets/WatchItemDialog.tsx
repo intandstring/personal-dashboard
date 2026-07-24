@@ -79,6 +79,7 @@ export function WatchItemDialog({
   const [episode, setEpisode] = useState("");
   const [totalSeasons, setTotalSeasons] = useState<number | null>(null);
   const [seasonEpisodeCounts, setSeasonEpisodeCounts] = useState<SeasonEpisodeCounts | null>(null);
+  const [seriesEnded, setSeriesEnded] = useState<boolean | null>(null);
   const [startedAt, setStartedAt] = useState("");
   const [endedAt, setEndedAt] = useState("");
   const [notes, setNotes] = useState("");
@@ -106,6 +107,7 @@ export function WatchItemDialog({
     setEpisode(numberValue(editing?.episode ?? null));
     setTotalSeasons(editing?.totalSeasons ?? null);
     setSeasonEpisodeCounts(editing?.seasonEpisodeCounts ?? null);
+    setSeriesEnded(editing?.seriesEnded ?? null);
     setStartedAt(editing?.startedAt ?? "");
     setEndedAt(editing?.endedAt ?? "");
     setNotes(editing?.notes ?? "");
@@ -127,12 +129,14 @@ export function WatchItemDialog({
     setTmdbRating(hit.voteAverage ?? null);
     setTotalSeasons(null);
     setSeasonEpisodeCounts(null);
+    setSeriesEnded(null);
     if (hit.mediaType === MEDIA_TV) {
       // Season count and per-season episode counts land slightly later; both
       // are best-effort, so a failure just leaves them blank.
       fetchSeriesInfo(hit.tmdbId).then((info) => {
         setTotalSeasons(info.totalSeasons);
         setSeasonEpisodeCounts(info.episodeCounts);
+        setSeriesEnded(info.seriesEnded);
       });
     } else {
       setSeason("");
@@ -149,6 +153,7 @@ export function WatchItemDialog({
       setEpisode("");
       setTotalSeasons(null);
       setSeasonEpisodeCounts(null);
+      setSeriesEnded(null);
     }
   };
 
@@ -175,6 +180,7 @@ export function WatchItemDialog({
       episode: isSeries ? parseNumber(episode) : null,
       totalSeasons: isSeries ? totalSeasons : null,
       seasonEpisodeCounts: isSeries ? seasonEpisodeCounts : null,
+      seriesEnded: isSeries ? seriesEnded : null,
       startedAt: startedAt || null,
       // An end date only belongs on a status that names one.
       endedAt: endDateLabel ? endedAt || null : null,

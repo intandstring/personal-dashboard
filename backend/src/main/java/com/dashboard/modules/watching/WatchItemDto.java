@@ -18,6 +18,7 @@ public record WatchItemDto(
         Integer episode,
         Integer totalSeasons,
         Map<Integer, Integer> seasonEpisodeCounts,
+        Boolean seriesEnded,
         LocalDate startedAt,
         LocalDate endedAt,
         String notes) {
@@ -38,6 +39,7 @@ public record WatchItemDto(
                 item.getEpisode(),
                 item.getTotalSeasons(),
                 item.getSeasonEpisodeCounts(),
+                item.getSeriesEnded(),
                 item.getStartedAt(),
                 item.getEndedAt(),
                 item.getNotes());
