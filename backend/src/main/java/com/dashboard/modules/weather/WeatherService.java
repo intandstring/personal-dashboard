@@ -1,12 +1,10 @@
 package com.dashboard.modules.weather;
 
+import com.dashboard.core.cache.TtlCache;
 import com.dashboard.core.error.BadRequestException;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -14,10 +12,10 @@ import org.springframework.stereotype.Service;
 public class WeatherService {
 
     private static final Duration CACHE_TTL = Duration.ofMinutes(15);
+    private static final int CACHE_MAX = 100;
 
     private final OpenMeteoClient client;
-    private final Clock clock;
-    private final Map<String, CachedForecast> cache = new ConcurrentHashMap<>();
+    private final TtlCache<String, ForecastDto> cache;
 
     @Autowired
     public WeatherService(OpenMeteoClient client) {
@@ -26,7 +24,7 @@ public class WeatherService {
 
     WeatherService(OpenMeteoClient client, Clock clock) {
         this.client = client;
-        this.clock = clock;
+        this.cache = new TtlCache<>(clock, CACHE_TTL, CACHE_MAX);
     }
 
     /**
@@ -42,19 +40,7 @@ public class WeatherService {
             throw new BadRequestException("Longitude must be between -180 and 180");
         }
         String key = "%.2f,%.2f".formatted(lat, lon);
-        Instant now = clock.instant();
-        CachedForecast cached = cache.get(key);
-        if (cached != null && cached.fetchedAt().plus(CACHE_TTL).isAfter(now)) {
-            return cached.value();
-        }
-        // Stale entries for old locations are never revisited, so cap the map
-        // rather than let coordinate-scanning grow it without bound.
-        if (cache.size() > 100) {
-            cache.clear();
-        }
-        ForecastDto fresh = client.fetchForecast(lat, lon);
-        cache.put(key, new CachedForecast(fresh, now));
-        return fresh;
+        return cache.get(key, () -> client.fetchForecast(lat, lon));
     }
 
     public List<GeoResultDto> geocode(String query) {
@@ -64,6 +50,4 @@ public class WeatherService {
         }
         return client.searchCities(trimmed);
     }
-
-    private record CachedForecast(ForecastDto value, Instant fetchedAt) {}
 }

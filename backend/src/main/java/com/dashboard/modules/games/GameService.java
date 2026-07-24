@@ -1,16 +1,14 @@
 package com.dashboard.modules.games;
 
+import com.dashboard.core.cache.TtlCache;
 import com.dashboard.core.error.BadRequestException;
 import com.dashboard.core.error.NotFoundException;
 import com.dashboard.core.lookup.LookupDto;
 import com.dashboard.core.page.PageDto;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,10 +27,9 @@ public class GameService {
     private final GamePlatformRepository platformRepository;
     private final GameStatusRepository statusRepository;
     private final IgdbClient igdb;
-    private final Clock clock;
-    private final Map<String, CachedSearch> searchCache = new ConcurrentHashMap<>();
+    private final TtlCache<String, List<GameSearchResultDto>> searchCache;
     /** Keyed by feed plus the platform selection it was fetched for. */
-    private final Map<String, CachedSearch> feedCache = new ConcurrentHashMap<>();
+    private final TtlCache<String, List<GameSearchResultDto>> feedCache;
 
     @Autowired
     public GameService(GameRepository repository,
@@ -48,7 +45,8 @@ public class GameService {
         this.platformRepository = platformRepository;
         this.statusRepository = statusRepository;
         this.igdb = igdb;
-        this.clock = clock;
+        this.searchCache = new TtlCache<>(clock, SEARCH_CACHE_TTL, SEARCH_CACHE_MAX);
+        this.feedCache = new TtlCache<>(clock, FEED_CACHE_TTL, FEED_CACHE_MAX);
     }
 
     @Transactional(readOnly = true)
@@ -172,21 +170,13 @@ public class GameService {
             throw new BadRequestException("Game search needs at least 2 characters");
         }
         String key = trimmed.toLowerCase(Locale.ROOT);
-        Instant now = clock.instant();
-        CachedSearch cached = searchCache.get(key);
-        if (cached != null && cached.fetchedAt().plus(SEARCH_CACHE_TTL).isAfter(now)) {
-            return cached.results();
-        }
-        if (searchCache.size() > SEARCH_CACHE_MAX) {
-            searchCache.clear();
-        }
-        // Fetched once for the whole page of results rather than per hit.
-        List<GamePlatform> known = platformRepository.findAllByOrderBySortOrderAsc();
-        List<GameSearchResultDto> fresh = igdb.search(trimmed).stream()
-                .map(g -> toSearchResult(g, known, List.of()))
-                .toList();
-        searchCache.put(key, new CachedSearch(fresh, now));
-        return fresh;
+        return searchCache.get(key, () -> {
+            // Fetched once for the whole page of results rather than per hit.
+            List<GamePlatform> known = platformRepository.findAllByOrderBySortOrderAsc();
+            return igdb.search(trimmed).stream()
+                    .map(g -> toSearchResult(g, known, List.of()))
+                    .toList();
+        });
     }
 
     /**
@@ -240,27 +230,19 @@ public class GameService {
         // The selection is part of the question, so it has to be part of the key.
         // The page is not: one fetch holds every page, and the service slices.
         String key = feed + "|" + String.join(",", codes);
-        Instant now = clock.instant();
-        CachedSearch cached = feedCache.get(key);
-        if (cached != null && cached.fetchedAt().plus(FEED_CACHE_TTL).isAfter(now)) {
-            return pageOf(cached.results(), page);
-        }
-        List<IgdbClient.IgdbGame> games = switch (feed) {
-            case GameFeed.UPCOMING -> igdb.upcoming(slugs);
-            case GameFeed.TOP_RATED -> igdb.topRated(slugs);
-            default -> igdb.popular(slugs);
-        };
-        // Resolve the platform against the filter first: a game on both a
-        // console and PC, found while filtering to consoles, should offer the
-        // console — otherwise Add would file it under PC, which is the platform
-        // you just said you didn't want.
-        List<GamePlatform> known = platformRepository.findAllByOrderBySortOrderAsc();
-        List<GameSearchResultDto> fresh =
-                games.stream().map(g -> toSearchResult(g, known, codes)).toList();
-        if (feedCache.size() > FEED_CACHE_MAX) {
-            feedCache.clear();
-        }
-        feedCache.put(key, new CachedSearch(fresh, now));
+        List<GameSearchResultDto> fresh = feedCache.get(key, () -> {
+            List<IgdbClient.IgdbGame> games = switch (feed) {
+                case GameFeed.UPCOMING -> igdb.upcoming(slugs);
+                case GameFeed.TOP_RATED -> igdb.topRated(slugs);
+                default -> igdb.popular(slugs);
+            };
+            // Resolve the platform against the filter first: a game on both a
+            // console and PC, found while filtering to consoles, should offer
+            // the console — otherwise Add would file it under PC, which is the
+            // platform you just said you didn't want.
+            List<GamePlatform> known = platformRepository.findAllByOrderBySortOrderAsc();
+            return games.stream().map(g -> toSearchResult(g, known, codes)).toList();
+        });
         return pageOf(fresh, page);
     }
 
@@ -315,6 +297,4 @@ public class GameService {
     public Integer timeToBeat(int igdbId) {
         return igdb.timeToBeat(igdbId);
     }
-
-    private record CachedSearch(List<GameSearchResultDto> results, Instant fetchedAt) {}
 }

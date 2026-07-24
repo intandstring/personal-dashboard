@@ -1,16 +1,13 @@
 package com.dashboard.modules.watching;
 
+import com.dashboard.core.cache.TtlCache;
 import com.dashboard.core.error.BadRequestException;
 import com.dashboard.core.error.NotFoundException;
 import com.dashboard.core.page.PageDto;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -32,12 +29,11 @@ public class WatchingService {
     private final WatchItemRepository repository;
     private final WatchStatusRepository statusRepository;
     private final TmdbClient tmdb;
-    private final Clock clock;
     private final String region;
-    private final Map<String, CachedSearch> searchCache = new ConcurrentHashMap<>();
-    private final Map<String, CachedProviders> providersCache = new ConcurrentHashMap<>();
+    private final TtlCache<String, List<MediaSearchResultDto>> searchCache;
+    private final TtlCache<String, List<WatchProviderDto>> providersCache;
     /** Keyed by feed, media type and page. */
-    private final Map<String, CachedTrending> trendingCache = new ConcurrentHashMap<>();
+    private final TtlCache<String, List<MediaSearchResultDto>> trendingCache;
 
     @Autowired
     public WatchingService(WatchItemRepository repository,
@@ -52,8 +48,10 @@ public class WatchingService {
         this.repository = repository;
         this.statusRepository = statusRepository;
         this.tmdb = tmdb;
-        this.clock = clock;
         this.region = region == null || region.isBlank() ? "US" : region.trim();
+        this.searchCache = new TtlCache<>(clock, SEARCH_CACHE_TTL, SEARCH_CACHE_MAX);
+        this.providersCache = new TtlCache<>(clock, PROVIDERS_CACHE_TTL, PROVIDERS_CACHE_MAX);
+        this.trendingCache = new TtlCache<>(clock, TRENDING_CACHE_TTL, TRENDING_CACHE_MAX);
     }
 
     @Transactional(readOnly = true)
@@ -125,19 +123,7 @@ public class WatchingService {
             throw new BadRequestException("Title search needs at least 2 characters");
         }
         String key = trimmed.toLowerCase(Locale.ROOT);
-        Instant now = clock.instant();
-        CachedSearch cached = searchCache.get(key);
-        if (cached != null && cached.fetchedAt().plus(SEARCH_CACHE_TTL).isAfter(now)) {
-            return cached.results();
-        }
-        // Stale queries are never revisited, so cap the map rather than let a
-        // long typing session grow it without bound.
-        if (searchCache.size() > SEARCH_CACHE_MAX) {
-            searchCache.clear();
-        }
-        List<MediaSearchResultDto> fresh = tmdb.search(trimmed);
-        searchCache.put(key, new CachedSearch(fresh, now));
-        return fresh;
+        return searchCache.get(key, () -> tmdb.search(trimmed));
     }
 
     /**
@@ -167,18 +153,9 @@ public class WatchingService {
         }
         int wanted = PageDto.clampPage(page);
         String key = feed + "|" + (type == null ? "ALL" : type) + "|" + wanted;
-        Instant now = clock.instant();
-        CachedTrending cached = trendingCache.get(key);
-        if (cached != null && cached.fetchedAt().plus(TRENDING_CACHE_TTL).isAfter(now)) {
-            return new PageDto<>(cached.results(), wanted, PageDto.MAX_PAGES);
-        }
-        List<MediaSearchResultDto> fresh = WatchFeed.TRENDING.equals(feed)
+        List<MediaSearchResultDto> fresh = trendingCache.get(key, () -> WatchFeed.TRENDING.equals(feed)
                 ? tmdb.trending(type, wanted)
-                : topRated(type, wanted);
-        if (trendingCache.size() > TRENDING_CACHE_MAX) {
-            trendingCache.clear();
-        }
-        trendingCache.put(key, new CachedTrending(fresh, now));
+                : topRated(type, wanted));
         return new PageDto<>(fresh, wanted, PageDto.MAX_PAGES);
     }
 
@@ -211,17 +188,7 @@ public class WatchingService {
                     "Unknown media type '%s' — expected MOVIE or TV".formatted(mediaType));
         }
         String key = mediaType + ":" + tmdbId;
-        Instant now = clock.instant();
-        CachedProviders cached = providersCache.get(key);
-        if (cached != null && cached.fetchedAt().plus(PROVIDERS_CACHE_TTL).isAfter(now)) {
-            return cached.results();
-        }
-        if (providersCache.size() > PROVIDERS_CACHE_MAX) {
-            providersCache.clear();
-        }
-        List<WatchProviderDto> fresh = tmdb.watchProviders(mediaType, tmdbId, region);
-        providersCache.put(key, new CachedProviders(fresh, now));
-        return fresh;
+        return providersCache.get(key, () -> tmdb.watchProviders(mediaType, tmdbId, region));
     }
 
     private void validate(WatchItemRequest request) {
@@ -270,10 +237,4 @@ public class WatchingService {
                     "An item with status '%s' cannot have an end date".formatted(status.getLabel()));
         }
     }
-
-    private record CachedSearch(List<MediaSearchResultDto> results, Instant fetchedAt) {}
-
-    private record CachedTrending(List<MediaSearchResultDto> results, Instant fetchedAt) {}
-
-    private record CachedProviders(List<WatchProviderDto> results, Instant fetchedAt) {}
 }
