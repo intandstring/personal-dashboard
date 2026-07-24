@@ -3,6 +3,7 @@ package com.dashboard.modules.games;
 import com.dashboard.core.cache.TtlCache;
 import com.dashboard.core.error.BadRequestException;
 import com.dashboard.core.error.NotFoundException;
+import com.dashboard.core.lookup.EndDateRule;
 import com.dashboard.core.lookup.LookupDto;
 import com.dashboard.core.page.PageDto;
 import java.time.Clock;
@@ -99,10 +100,7 @@ public class GameService {
             return;
         }
         GameStatus status = statusRepository.findById(request.status()).orElseThrow();
-        if (!status.hasEndDate()) {
-            throw new BadRequestException(
-                    "A game with status '%s' cannot have an end date".formatted(status.getLabel()));
-        }
+        EndDateRule.requireAllowed(status.hasEndDate(), status.getLabel(), "A game");
     }
 
     /**

@@ -1,9 +1,6 @@
 package com.dashboard.modules.budget;
 
-import java.util.List;
-import org.springframework.data.jpa.repository.JpaRepository;
+import com.dashboard.core.lookup.LookupRepository;
 
-public interface BudgetCategoryRepository extends JpaRepository<BudgetCategory, String> {
-
-    List<BudgetCategory> findAllByOrderBySortOrderAsc();
+public interface BudgetCategoryRepository extends LookupRepository<BudgetCategory> {
 }
