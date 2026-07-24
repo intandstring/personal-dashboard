@@ -21,9 +21,14 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  */
 public final class StubHttpServer implements AutoCloseable {
 
-    /** One received request, kept so tests can assert on what was sent. */
-    public record Received(String method, String path, String body, String authorization,
-                           String clientId) {}
+    /**
+     * One received request, kept so tests can assert on what was sent.
+     *
+     * @param query the raw query string, so a test can check parameters like
+     *              {@code page} that never appear in the path or the body
+     */
+    public record Received(String method, String path, String query, String body,
+                           String authorization, String clientId) {}
 
     private final HttpServer server;
     private final List<Received> received = new ArrayList<>();
@@ -41,7 +46,10 @@ public final class StubHttpServer implements AutoCloseable {
             }
             synchronized (received) {
                 received.add(new Received(
-                        exchange.getRequestMethod(), path, body,
+                        exchange.getRequestMethod(), path,
+                        exchange.getRequestURI().getQuery() == null
+                                ? "" : exchange.getRequestURI().getQuery(),
+                        body,
                         exchange.getRequestHeaders().getFirst("Authorization"),
                         exchange.getRequestHeaders().getFirst("Client-ID")));
             }

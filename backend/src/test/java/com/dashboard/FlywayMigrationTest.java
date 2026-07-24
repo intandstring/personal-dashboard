@@ -34,7 +34,7 @@ class FlywayMigrationTest {
 
         var result = flyway.migrate();
         assertThat(result.success).isTrue();
-        assertThat(result.migrationsExecuted).isEqualTo(15);
+        assertThat(result.migrationsExecuted).isEqualTo(16);
 
         try (Connection conn = DriverManager.getConnection(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
@@ -74,9 +74,9 @@ class FlywayMigrationTest {
                     "PC", "win", "PS5", "ps5", "XBOX", "series-x-s",
                     "SWITCH_2", "switch-2", "QUEST_3", "meta-quest-3"));
 
-            // The enrichment columns (V14/V15) landed on their tables.
+            // The enrichment columns (V14/V15/V16) landed on their tables.
             assertThat(columns(conn, "watch_item"))
-                    .contains("tmdb_rating", "season_episode_counts");
+                    .contains("tmdb_rating", "season_episode_counts", "series_ended");
             assertThat(columns(conn, "game"))
                     .contains("igdb_rating", "developer", "hours_to_beat");
         }

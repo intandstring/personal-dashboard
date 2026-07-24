@@ -58,6 +58,16 @@ export interface GameSearchResult {
   developer?: string;
 }
 
+/**
+ * The discovery feeds the Playing Next widget offers as tabs. Constants rather
+ * than a lookup table: each is a different IGDB query, so a database row could
+ * never supply the query behind it (mirrors the backend's GameFeed).
+ */
+export const FEED_UPCOMING = "UPCOMING";
+export const FEED_TOP_RATED = "TOP_RATED";
+export const FEED_POPULAR = "POPULAR";
+export type GameFeed = typeof FEED_UPCOMING | typeof FEED_TOP_RATED | typeof FEED_POPULAR;
+
 /** Games in this status are what the Now Playing widget lists. */
 export const STATUS_PLAYING = "PLAYING";
 

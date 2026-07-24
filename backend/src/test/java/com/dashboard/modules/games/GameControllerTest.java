@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.dashboard.core.error.BadRequestException;
 import com.dashboard.core.error.NotConfiguredException;
+import com.dashboard.core.page.PageDto;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -111,6 +112,63 @@ class GameControllerTest {
                 .andExpect(jsonPath("$[0].platformCode").value("PC"))
                 .andExpect(jsonPath("$[0].igdbRating").value(88.5))
                 .andExpect(jsonPath("$[0].developer").value("Team Cherry"));
+    }
+
+    /** A feed hit is shaped exactly like a search hit, so Add reuses one path. */
+    @Test
+    void discoverReturnsAFeed() throws Exception {
+        when(gameService.discover(GameFeed.UPCOMING, List.of(), null)).thenReturn(new PageDto<>(List.of(new GameSearchResultDto(
+                        305152, "Hollow Knight: Silksong", LocalDate.of(2027, 3, 1), "co2abc",
+                        "SWITCH_2", null, "Team Cherry")), 1, 3));
+
+        mockMvc.perform(get("/api/games/discover?feed=UPCOMING"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results[0].igdbId").value(305152))
+                .andExpect(jsonPath("$.results[0].name").value("Hollow Knight: Silksong"))
+                .andExpect(jsonPath("$.results[0].releasedAt").value("2027-03-01"))
+                .andExpect(jsonPath("$.results[0].platformCode").value("SWITCH_2"))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.totalPages").value(3));
+    }
+
+    /** Repeated ?platforms= params bind to a list and reach the service. */
+    @Test
+    void discoverPassesThePlatformFilterThrough() throws Exception {
+        when(gameService.discover(GameFeed.UPCOMING, List.of("PS5", "SWITCH_2"), null))
+                .thenReturn(new PageDto<>(List.of(), 1, 1));
+
+        mockMvc.perform(get("/api/games/discover?feed=UPCOMING&platforms=PS5&platforms=SWITCH_2"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void discoverRejectsAnUnknownPlatform() throws Exception {
+        when(gameService.discover(GameFeed.UPCOMING, List.of("DREAMCAST"), null))
+                .thenThrow(new BadRequestException("Unknown game platform 'DREAMCAST'"));
+
+        mockMvc.perform(get("/api/games/discover?feed=UPCOMING&platforms=DREAMCAST"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Unknown game platform 'DREAMCAST'"));
+    }
+
+    @Test
+    void discoverRejectsAnUnknownFeed() throws Exception {
+        when(gameService.discover("NONSENSE", List.of(), null))
+                .thenThrow(new BadRequestException("Unknown game feed 'NONSENSE'"));
+
+        mockMvc.perform(get("/api/games/discover?feed=NONSENSE"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Unknown game feed 'NONSENSE'"));
+    }
+
+    @Test
+    void discoverIsUnavailableWithoutCredentials() throws Exception {
+        when(gameService.discover(GameFeed.POPULAR, List.of(), null)).thenThrow(new NotConfiguredException(
+                "Game search needs IGDB credentials"));
+
+        mockMvc.perform(get("/api/games/discover?feed=POPULAR"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value("Game search needs IGDB credentials"));
     }
 
     @Test

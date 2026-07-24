@@ -1,14 +1,10 @@
 import { useState } from "react";
 import { Film, ImageOff, Pencil, Plus, Tv } from "lucide-react";
-import {
-  useUpdateWatchItem,
-  useWatchItems,
-  useWatchStatuses,
-  watchItemToRequest,
-} from "@/api/watching";
+import { useUpdateWatchItem, useWatchItems, useWatchStatuses } from "@/api/watching";
 import type { WatchItem } from "@/api/types/watching";
 import { MEDIA_TV, STATUS_WATCHING } from "@/api/types/watching";
 import { tmdbPoster } from "@/lib/artwork";
+import { atFinalEpisode, nextEpisodeRequest, progressLabel } from "@/lib/watchProgress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -28,35 +24,6 @@ const STATUS_BADGE: Record<string, string> = {
 
 const statusBadge = (code: string) => STATUS_BADGE[code] ?? "bg-muted text-muted-foreground";
 
-/** Episodes in the given season, if TMDB gave us a count for it. */
-function episodesIn(item: WatchItem, season: number | null): number | null {
-  if (season === null || !item.seasonEpisodeCounts) return null;
-  return item.seasonEpisodeCounts[season] ?? null;
-}
-
-/** "S2 · E5 of 10", falling back to "E5" when the season's length is unknown. */
-function progressLabel(item: WatchItem): string | null {
-  if (item.season === null && item.episode === null) return null;
-  const parts: string[] = [];
-  if (item.season !== null) parts.push(`S${item.season}`);
-  if (item.episode !== null) {
-    const total = episodesIn(item, item.season);
-    parts.push(total ? `E${item.episode} of ${total}` : `E${item.episode}`);
-  }
-  return parts.join(" · ");
-}
-
-/**
- * At the last episode of the last known season there's nowhere for "+1" to go,
- * so the stepper is disabled. Unknown counts never block it — better to let the
- * user keep clicking than to guess a series has ended.
- */
-function atFinalEpisode(item: WatchItem): boolean {
-  if (item.season === null || item.episode === null || item.totalSeasons === null) return false;
-  const inSeason = episodesIn(item, item.season);
-  return inSeason !== null && item.season >= item.totalSeasons && item.episode >= inSeason;
-}
-
 export function WatchlistWidget() {
   const [filter, setFilter] = useState<Filter>("ALL");
   const [dialog, setDialog] = useState<WatchDialogState>(WATCH_DIALOG_CLOSED);
@@ -68,28 +35,9 @@ export function WatchlistWidget() {
   const statusLabel = (code: string) =>
     (statuses ?? []).find((s) => s.code === code)?.label ?? code;
 
-  /**
-   * One episode further. Rolls into the next season when TMDB's per-season
-   * counts tell us this one has ended and another follows; without those counts
-   * it just bumps the episode, since the app can't know where a season ends.
-   */
+  /** One episode further — rollover and auto-finish live in lib/watchProgress. */
   const nextEpisode = (item: WatchItem) => {
-    const season = item.season ?? 1;
-    const episode = item.episode ?? 0;
-    const inSeason = episodesIn(item, season);
-    const rollOver =
-      inSeason !== null &&
-      episode >= inSeason &&
-      item.totalSeasons !== null &&
-      season < item.totalSeasons;
-    updateItem.mutate({
-      id: item.id,
-      request: {
-        ...watchItemToRequest(item),
-        season: rollOver ? season + 1 : season,
-        episode: rollOver ? 1 : episode + 1,
-      },
-    });
+    updateItem.mutate({ id: item.id, request: nextEpisodeRequest(item) });
   };
 
   return (

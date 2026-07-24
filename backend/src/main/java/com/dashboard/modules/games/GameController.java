@@ -1,6 +1,7 @@
 package com.dashboard.modules.games;
 
 import com.dashboard.core.lookup.LookupDto;
+import com.dashboard.core.page.PageDto;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -43,6 +44,22 @@ public class GameController {
     @GetMapping("/search")
     public List<GameSearchResultDto> search(@RequestParam String query) {
         return gameService.search(query);
+    }
+
+    /**
+     * A discovery feed for the Playing Next widget — one of GameFeed's codes.
+     * Results are shaped like search hits, so adding one uses the same path.
+     *
+     * @param platforms our platform codes to restrict the feed to; omitted or
+     *                  empty means no restriction
+     */
+    @GetMapping("/discover")
+    public PageDto<GameSearchResultDto> discover(
+            @RequestParam String feed,
+            @RequestParam(required = false) List<String> platforms,
+            @RequestParam(required = false) Integer page) {
+        // An absent parameter binds to null; the service only ever sees a list.
+        return gameService.discover(feed, platforms == null ? List.of() : platforms, page);
     }
 
     /**

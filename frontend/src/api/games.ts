@@ -2,12 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 import type {
   Game,
+  GameFeed,
   GameRequest,
   GameSearchResult,
   GameStatus,
   GameStatusValue,
 } from "./types/games";
 import type { LookupValue } from "./types/lookup";
+import type { PagedResult } from "./types/page";
 
 const GAMES_KEY = ["games"];
 
@@ -61,6 +63,31 @@ export function useGameSearch(query: string) {
  * Time-to-beat for a picked game; best-effort, so failures are swallowed and
  * the pick simply fills in without an hours figure.
  */
+/**
+ * One IGDB discovery feed for the Playing Next widget. The backend caches each
+ * feed for hours, so the long staleTime here just avoids a pointless round trip
+ * when the tab is switched back and forth. `retry: false` for the same reason
+ * as search: no credentials means a 503 worth showing immediately.
+ */
+export function useGameDiscover(feed: GameFeed, platforms: string[] = [], page = 1) {
+  // Sorted so the same selection always produces the same key and URL,
+  // matching how the backend keys its own cache.
+  const codes = [...platforms].sort();
+  const query = codes.map((c) => `&platforms=${encodeURIComponent(c)}`).join("");
+  return useQuery({
+    queryKey: ["game-discover", feed, codes.join(","), page],
+    queryFn: () =>
+      api<PagedResult<GameSearchResult>>(
+        `/api/games/discover?feed=${feed}&page=${page}${query}`,
+      ),
+    // The backend holds every page from one upstream fetch, so paging back and
+    // forth is free; keeping previous data stops the grid flashing empty.
+    placeholderData: (previous) => previous,
+    staleTime: 60 * 60 * 1000,
+    retry: false,
+  });
+}
+
 export async function fetchTimeToBeat(igdbId: number): Promise<number | null> {
   try {
     const result = await api<{ hoursToBeat: number | null }>(`/api/games/time-to-beat/${igdbId}`);

@@ -65,36 +65,74 @@ public class TmdbClient {
         } catch (RestClientException e) {
             throw new UpstreamException("Title search is unavailable", e);
         }
-        return toResults(response, "Title search returned an unexpected response");
+        return toResults(response, null, "Title search returned an unexpected response");
     }
 
     /**
-     * What's popular this week, films and series together — the Discovery
-     * widget's feed. Same normalised shape as {@link #search}, people removed.
+     * What's popular this week. {@code mediaType} narrows it to films or series;
+     * null asks for both, which is TMDB's own {@code /trending/all}. Same
+     * normalised shape as {@link #search}, people removed.
      */
-    public List<MediaSearchResultDto> trending() {
+    public List<MediaSearchResultDto> trending(String mediaType, int page) {
         requireConfigured();
+        String segment = segmentFor(mediaType);
         MultiSearchResponse response;
         try {
             response = client.get()
-                    .uri(uri -> uri.path("/3/trending/all/week")
+                    .uri(uri -> uri.path("/3/trending/{type}/week")
                             .queryParam("api_key", apiKey)
-                            .build())
+                            .queryParam("page", page)
+                            .build(segment))
                     .retrieve()
                     .body(MultiSearchResponse.class);
         } catch (RestClientException e) {
             throw new UpstreamException("Trending is unavailable", e);
         }
-        return toResults(response, "Trending returned an unexpected response");
+        // Trending results carry their own media_type, so no fallback is needed.
+        return toResults(response, null, "Trending returned an unexpected response");
     }
 
-    private static List<MediaSearchResultDto> toResults(MultiSearchResponse response, String onNull) {
+    /**
+     * TMDB's all-time best-reviewed, which — unlike trending — has no combined
+     * endpoint: films and series are separate lists, so a caller wanting both
+     * asks twice and merges. The rows also arrive <em>without</em> a
+     * {@code media_type}, so the type is supplied from the endpoint we called.
+     */
+    public List<MediaSearchResultDto> topRated(String mediaType, int page) {
+        requireConfigured();
+        String segment = WatchItem.MOVIE.equals(mediaType) ? "movie" : "tv";
+        String resolved = WatchItem.MOVIE.equals(mediaType) ? WatchItem.MOVIE : WatchItem.TV;
+        MultiSearchResponse response;
+        try {
+            response = client.get()
+                    .uri(uri -> uri.path("/3/{type}/top_rated")
+                            .queryParam("api_key", apiKey)
+                            .queryParam("page", page)
+                            .build(segment))
+                    .retrieve()
+                    .body(MultiSearchResponse.class);
+        } catch (RestClientException e) {
+            throw new UpstreamException("Top rated is unavailable", e);
+        }
+        return toResults(response, resolved, "Top rated returned an unexpected response");
+    }
+
+    /** TMDB's path segment for a media type; null means "both". */
+    private static String segmentFor(String mediaType) {
+        if (WatchItem.MOVIE.equals(mediaType)) {
+            return "movie";
+        }
+        return WatchItem.TV.equals(mediaType) ? "tv" : "all";
+    }
+
+    private static List<MediaSearchResultDto> toResults(
+            MultiSearchResponse response, String fallbackMediaType, String onNull) {
         if (response == null || response.results() == null) {
             throw new UpstreamException(onNull, null);
         }
         List<MediaSearchResultDto> results = new ArrayList<>();
         for (MultiSearchResponse.Result raw : response.results()) {
-            MediaSearchResultDto dto = toDto(raw);
+            MediaSearchResultDto dto = toDto(raw, fallbackMediaType);
             if (dto != null) {
                 results.add(dto);
             }
@@ -122,7 +160,7 @@ public class TmdbClient {
             throw new UpstreamException("Series lookup is unavailable", e);
         }
         if (response == null) {
-            return new SeriesInfo(null, Map.of());
+            return new SeriesInfo(null, Map.of(), null);
         }
         Map<Integer, Integer> counts = new LinkedHashMap<>();
         if (response.seasons() != null) {
@@ -133,7 +171,20 @@ public class TmdbClient {
                 }
             }
         }
-        return new SeriesInfo(response.numberOfSeasons(), counts);
+        return new SeriesInfo(response.numberOfSeasons(), counts, hasEnded(response.status()));
+    }
+
+    /**
+     * TMDB reports "Returning Series", "Ended", "Canceled", "In Production" and
+     * friends; only the last two of those first three mean the show is over.
+     * Null when TMDB says nothing, so "unknown" stays distinct from "still running".
+     */
+    private static Boolean hasEnded(String status) {
+        if (status == null || status.isBlank()) {
+            return null;
+        }
+        return "Ended".equalsIgnoreCase(status) || "Canceled".equalsIgnoreCase(status)
+                || "Cancelled".equalsIgnoreCase(status);
     }
 
     /**
@@ -169,12 +220,20 @@ public class TmdbClient {
                 .toList();
     }
 
-    /** Returns null for anything that isn't a film or a series (i.e. people). */
-    private static MediaSearchResultDto toDto(MultiSearchResponse.Result raw) {
+    /**
+     * Returns null for anything that isn't a film or a series (i.e. people).
+     *
+     * @param fallbackMediaType used when the row carries no {@code media_type} —
+     *                          the top-rated lists don't. Null for the mixed
+     *                          endpoints, where an absent type means "person"
+     *                          and the row should be dropped.
+     */
+    private static MediaSearchResultDto toDto(
+            MultiSearchResponse.Result raw, String fallbackMediaType) {
         String mediaType = switch (raw.mediaType() == null ? "" : raw.mediaType()) {
             case "movie" -> WatchItem.MOVIE;
             case "tv" -> WatchItem.TV;
-            default -> null;
+            default -> fallbackMediaType;
         };
         if (mediaType == null) {
             return null;
@@ -210,8 +269,12 @@ public class TmdbClient {
         }
     }
 
-    /** Season count and per-season episode counts, keyed by season number. */
-    public record SeriesInfo(Integer totalSeasons, Map<Integer, Integer> episodeCounts) {}
+    /**
+     * Season count, per-season episode counts keyed by season number, and
+     * whether the series has finished airing (null when TMDB doesn't say).
+     */
+    public record SeriesInfo(
+            Integer totalSeasons, Map<Integer, Integer> episodeCounts, Boolean seriesEnded) {}
 
     // Raw upstream shapes, flattened above.
 
@@ -234,6 +297,7 @@ public class TmdbClient {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record TvDetailsResponse(
             @JsonProperty("number_of_seasons") Integer numberOfSeasons,
+            String status,
             List<Season> seasons) {
 
         @JsonIgnoreProperties(ignoreUnknown = true)

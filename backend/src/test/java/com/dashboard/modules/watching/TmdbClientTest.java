@@ -73,10 +73,83 @@ class TmdbClientTest {
                       {"id":2,"media_type":"person","name":"Someone"}]}
                     """);
 
-            List<MediaSearchResultDto> results = clientFor(server).trending();
+            List<MediaSearchResultDto> results = clientFor(server).trending(null, 1);
 
             assertThat(results).hasSize(1);
             assertThat(results.get(0).title()).isEqualTo("Dune");
+        }
+    }
+
+    /**
+     * Auto-finishing "+1 episode" hangs off this flag, so the mapping from
+     * TMDB's vocabulary has to be right: a returning series must never read as
+     * ended, or a show still airing would be filed away on its latest episode.
+     */
+    @Test
+    void seriesInfoReadsWhetherTheShowHasEnded() throws IOException {
+        try (StubHttpServer server = new StubHttpServer()) {
+            server.enqueue("/3/tv/1396", 200, """
+                    {"number_of_seasons":5,"status":"Ended",
+                     "seasons":[{"season_number":1,"episode_count":7}]}
+                    """);
+
+            assertThat(clientFor(server).seriesInfo(1396).seriesEnded()).isTrue();
+        }
+    }
+
+    @Test
+    void aReturningSeriesIsNotEnded() throws IOException {
+        try (StubHttpServer server = new StubHttpServer()) {
+            server.enqueue("/3/tv/95396", 200, """
+                    {"number_of_seasons":3,"status":"Returning Series","seasons":[]}
+                    """);
+
+            assertThat(clientFor(server).seriesInfo(95396).seriesEnded()).isFalse();
+        }
+    }
+
+    /** No status at all stays unknown — distinct from "still running". */
+    @Test
+    void anAbsentStatusLeavesEndedUnknown() throws IOException {
+        try (StubHttpServer server = new StubHttpServer()) {
+            server.enqueue("/3/tv/7", 200, "{\"number_of_seasons\":1,\"seasons\":[]}");
+
+            assertThat(clientFor(server).seriesInfo(7).seriesEnded()).isNull();
+        }
+    }
+
+    /**
+     * The top-rated lists carry no media_type at all, unlike trending — the
+     * type has to come from the endpoint that was called, or every row would
+     * be dropped as if it were a person.
+     */
+    @Test
+    void topRatedSuppliesTheMediaTypeTheRowsOmit() throws IOException {
+        try (StubHttpServer server = new StubHttpServer()) {
+            server.enqueue("/3/tv/top_rated", 200, """
+                    {"results":[{"id":1396,"name":"Breaking Bad",
+                                 "first_air_date":"2008-01-20","vote_average":8.9}]}
+                    """);
+
+            List<MediaSearchResultDto> results = clientFor(server).topRated(WatchItem.TV, 1);
+
+            assertThat(results).hasSize(1);
+            assertThat(results.get(0).mediaType()).isEqualTo(WatchItem.TV);
+            assertThat(results.get(0).title()).isEqualTo("Breaking Bad");
+            assertThat(results.get(0).releaseYear()).isEqualTo(2008);
+        }
+    }
+
+    @Test
+    void trendingNarrowsToOneMediaTypeAndPages() throws IOException {
+        try (StubHttpServer server = new StubHttpServer()) {
+            server.enqueue("/3/trending/tv/week", 200, "{\"results\":[]}");
+
+            clientFor(server).trending(WatchItem.TV, 3);
+
+            StubHttpServer.Received request = server.receivedFor("/3/trending/tv/week").get(0);
+            assertThat(request.path()).isEqualTo("/3/trending/tv/week");
+            assertThat(request.query()).contains("page=3");
         }
     }
 
