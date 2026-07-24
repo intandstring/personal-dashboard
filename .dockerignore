@@ -1,0 +1,13 @@
+# Keep the build context clean so `COPY frontend/ ./` and `COPY backend/src`
+# can't drag host build artefacts into the image. Copying the host's
+# node_modules (wrong arch) or a stale dist over the container's own clean
+# `npm ci` / `npm run build` is what caused the frontend to build stale.
+**/node_modules
+**/dist
+**/target
+.git
+.github
+backups
+*.dump
+.env
+.DS_Store
