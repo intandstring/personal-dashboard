@@ -1,13 +1,38 @@
 import { useState } from "react";
 import { CalendarDays, Check, ImageOff, Loader2, Plus, Star } from "lucide-react";
 import { ApiError } from "@/api/client";
-import { useCreateGame, useGameDiscover, useGames, useGameStatuses } from "@/api/games";
+import {
+  useCreateGame,
+  useGameDiscover,
+  useGamePlatforms,
+  useGames,
+  useGameStatuses,
+} from "@/api/games";
 import type { GameFeed, GameRequest, GameSearchResult } from "@/api/types/games";
 import { FEED_POPULAR, FEED_TOP_RATED, FEED_UPCOMING } from "@/api/types/games";
 import { defaultCode } from "@/api/types/lookup";
 import { igdbCover } from "@/lib/artwork";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+const STORAGE_KEY = "playing-next-platforms";
+
+/**
+ * The platform filter is a per-browser preference, like the weather widget's
+ * city: it says what *you* can play on, which isn't dashboard data worth a
+ * table. Unknown codes are dropped on load, so removing a platform from the
+ * lookup can't leave a filter pinned to something that no longer exists.
+ */
+function loadPlatforms(): string[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((c): c is string => typeof c === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * The three feeds, in tab order. Kept here rather than in the lookup tables for
@@ -39,11 +64,23 @@ function releaseLabel(iso: string | undefined): string | null {
  */
 export function PlayingNextWidget() {
   const [feed, setFeed] = useState<GameFeed>(FEED_UPCOMING);
+  const [platforms, setPlatforms] = useState<string[]>(loadPlatforms);
 
-  const { data: results, isLoading, isFetching, error } = useGameDiscover(feed);
+  const { data: results, isLoading, isFetching, error } = useGameDiscover(feed, platforms);
   const { data: library } = useGames();
   const { data: statuses } = useGameStatuses();
+  const { data: allPlatforms } = useGamePlatforms();
   const createGame = useCreateGame();
+
+  const togglePlatform = (code: string) => {
+    setPlatforms((current) => {
+      const next = current.includes(code)
+        ? current.filter((c) => c !== code)
+        : [...current, code];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
 
   // Added games land in the default status (Backlog) — the point of the widget.
   const defaultStatus = defaultCode(statuses);
@@ -95,11 +132,52 @@ export function PlayingNextWidget() {
         )}
       </div>
 
+      {/* Platform filter. Nothing selected means no filter — an empty grid is a
+          worse answer to "show me everything" than the whole list. Selecting
+          only consoles is also what drops mobile-only games, since they match
+          none of them. */}
+      <div className="flex flex-wrap items-center gap-1">
+        {(allPlatforms ?? []).map((p) => {
+          const on = platforms.includes(p.code);
+          return (
+            <Button
+              key={p.code}
+              type="button"
+              size="sm"
+              variant={on ? "default" : "outline"}
+              aria-pressed={on}
+              className="h-6 px-2 text-[11px]"
+              onClick={() => togglePlatform(p.code)}
+            >
+              {p.label}
+            </Button>
+          );
+        })}
+        {platforms.length > 0 && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-6 px-2 text-[11px] text-muted-foreground"
+            onClick={() => {
+              setPlatforms([]);
+              localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+            }}
+          >
+            Clear
+          </Button>
+        )}
+      </div>
+
       <div className="min-h-0 flex-1 overflow-auto">
         {message && <p className="py-4 text-sm text-muted-foreground">{message}</p>}
 
         {!message && !isLoading && (results ?? []).length === 0 && (
-          <p className="py-4 text-sm text-muted-foreground">{active.empty}</p>
+          <p className="py-4 text-sm text-muted-foreground">
+            {platforms.length > 0
+              ? "Nothing here for the platforms you picked."
+              : active.empty}
+          </p>
         )}
 
         {!message && (

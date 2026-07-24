@@ -21,6 +21,8 @@ public class GameService {
     private static final int SEARCH_CACHE_MAX = 100;
     /** Discovery feeds shift over days, not minutes. */
     private static final Duration FEED_CACHE_TTL = Duration.ofHours(6);
+    /** Feeds times platform selections — small, but not unbounded. */
+    private static final int FEED_CACHE_MAX = 50;
 
     private final GameRepository repository;
     private final GamePlatformRepository platformRepository;
@@ -28,7 +30,7 @@ public class GameService {
     private final IgdbClient igdb;
     private final Clock clock;
     private final Map<String, CachedSearch> searchCache = new ConcurrentHashMap<>();
-    /** Keyed by feed; bounded by the handful of feeds that exist. */
+    /** Keyed by feed plus the platform selection it was fetched for. */
     private final Map<String, CachedSearch> feedCache = new ConcurrentHashMap<>();
 
     @Autowired
@@ -160,8 +162,10 @@ public class GameService {
         if (searchCache.size() > SEARCH_CACHE_MAX) {
             searchCache.clear();
         }
+        // Fetched once for the whole page of results rather than per hit.
+        List<GamePlatform> known = platformRepository.findAllByOrderBySortOrderAsc();
         List<GameSearchResultDto> fresh = igdb.search(trimmed).stream()
-                .map(this::toSearchResult)
+                .map(g -> toSearchResult(g, known, List.of()))
                 .toList();
         searchCache.put(key, new CachedSearch(fresh, now));
         return fresh;
@@ -172,17 +176,34 @@ public class GameService {
      * lives in {@code game_platform.igdb_slug}, so a new console is an INSERT.
      * A game on several platforms resolves to the first of ours that matches in
      * display order, which is the one the user is most likely to mean.
+     *
+     * @param preferred platform codes to try before the rest — the discovery
+     *                  filter's selection. A game on both a console and PC,
+     *                  found while filtering to consoles, must offer the
+     *                  console: filing it under PC is precisely what the user
+     *                  filtered PC out to avoid.
      */
-    private GameSearchResultDto toSearchResult(IgdbClient.IgdbGame game) {
-        String platformCode = platformRepository.findAllByOrderBySortOrderAsc().stream()
+    private static GameSearchResultDto toSearchResult(
+            IgdbClient.IgdbGame game, List<GamePlatform> known, List<String> preferred) {
+        String platformCode = matchPlatform(
+                known.stream().filter(p -> preferred.contains(p.getCode())), game);
+        if (platformCode == null) {
+            platformCode = matchPlatform(known.stream(), game);
+        }
+        return new GameSearchResultDto(
+                game.id(), game.name(), game.releasedAt(), game.coverImageId(), platformCode,
+                game.aggregatedRating(), game.developer());
+    }
+
+    /** The first candidate platform this game is actually available on. */
+    private static String matchPlatform(
+            java.util.stream.Stream<GamePlatform> candidates, IgdbClient.IgdbGame game) {
+        return candidates
                 .filter(p -> p.getIgdbSlug() != null
                         && game.platformSlugs().contains(p.getIgdbSlug()))
                 .map(GamePlatform::getCode)
                 .findFirst()
                 .orElse(null);
-        return new GameSearchResultDto(
-                game.id(), game.name(), game.releasedAt(), game.coverImageId(), platformCode,
-                game.aggregatedRating(), game.developer());
     }
 
     /**
@@ -191,23 +212,59 @@ public class GameService {
      * move slowly, so a dashboard left open all day costs a handful of calls.
      */
     @Transactional(readOnly = true)
-    public List<GameSearchResultDto> discover(String feed) {
+    public List<GameSearchResultDto> discover(String feed, List<String> platforms) {
         if (!GameFeed.isKnown(feed)) {
             throw new BadRequestException("Unknown game feed '%s'".formatted(feed));
         }
+        List<String> codes = platforms == null ? List.of() : platforms.stream().sorted().toList();
+        List<String> slugs = platformSlugs(codes);
+        // The selection is part of the question, so it has to be part of the key.
+        String key = feed + "|" + String.join(",", codes);
         Instant now = clock.instant();
-        CachedSearch cached = feedCache.get(feed);
+        CachedSearch cached = feedCache.get(key);
         if (cached != null && cached.fetchedAt().plus(FEED_CACHE_TTL).isAfter(now)) {
             return cached.results();
         }
         List<IgdbClient.IgdbGame> games = switch (feed) {
-            case GameFeed.UPCOMING -> igdb.upcoming();
-            case GameFeed.TOP_RATED -> igdb.topRated();
-            default -> igdb.popular();
+            case GameFeed.UPCOMING -> igdb.upcoming(slugs);
+            case GameFeed.TOP_RATED -> igdb.topRated(slugs);
+            default -> igdb.popular(slugs);
         };
-        List<GameSearchResultDto> fresh = games.stream().map(this::toSearchResult).toList();
-        feedCache.put(feed, new CachedSearch(fresh, now));
+        // Resolve the platform against the filter first: a game on both a
+        // console and PC, found while filtering to consoles, should offer the
+        // console — otherwise Add would file it under PC, which is the platform
+        // you just said you didn't want.
+        List<GamePlatform> known = platformRepository.findAllByOrderBySortOrderAsc();
+        List<GameSearchResultDto> fresh =
+                games.stream().map(g -> toSearchResult(g, known, codes)).toList();
+        if (feedCache.size() > FEED_CACHE_MAX) {
+            feedCache.clear();
+        }
+        feedCache.put(key, new CachedSearch(fresh, now));
         return fresh;
+    }
+
+    /**
+     * Turns our platform codes into the IGDB slugs a feed filters on, via the
+     * same {@code game_platform.igdb_slug} mapping search results use — so the
+     * filter chips and the search platform pre-selection can never disagree.
+     * A platform with no slug mapped simply cannot be filtered on.
+     */
+    private List<String> platformSlugs(List<String> codes) {
+        if (codes.isEmpty()) {
+            return List.of();
+        }
+        List<GamePlatform> known = platformRepository.findAllByOrderBySortOrderAsc();
+        for (String code : codes) {
+            if (known.stream().noneMatch(p -> p.getCode().equals(code))) {
+                throw new BadRequestException("Unknown game platform '%s'".formatted(code));
+            }
+        }
+        return known.stream()
+                .filter(p -> codes.contains(p.getCode()))
+                .map(GamePlatform::getIgdbSlug)
+                .filter(s -> s != null && !s.isBlank())
+                .toList();
     }
 
     /**

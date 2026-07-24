@@ -48,10 +48,16 @@ public class GameController {
     /**
      * A discovery feed for the Playing Next widget — one of GameFeed's codes.
      * Results are shaped like search hits, so adding one uses the same path.
+     *
+     * @param platforms our platform codes to restrict the feed to; omitted or
+     *                  empty means no restriction
      */
     @GetMapping("/discover")
-    public List<GameSearchResultDto> discover(@RequestParam String feed) {
-        return gameService.discover(feed);
+    public List<GameSearchResultDto> discover(
+            @RequestParam String feed,
+            @RequestParam(required = false) List<String> platforms) {
+        // An absent parameter binds to null; the service only ever sees a list.
+        return gameService.discover(feed, platforms == null ? List.of() : platforms);
     }
 
     /**

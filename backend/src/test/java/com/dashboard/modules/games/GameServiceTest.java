@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.dashboard.core.error.BadRequestException;
+import java.lang.reflect.Field;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -73,9 +74,37 @@ class GameServiceTest {
                 id, name, LocalDate.of(2027, 3, 1), "co1", List.of(), 88.0, "Team Cherry");
     }
 
+    /** Lookup rows have no public constructor; the tests need one anyway. */
+    private static GamePlatform platform(String code, String igdbSlug) {
+        try {
+            GamePlatform platform = new GamePlatform();
+            setField(platform, "code", code);
+            setField(platform, "igdbSlug", igdbSlug);
+            return platform;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void setField(Object target, String name, Object value)
+            throws ReflectiveOperationException {
+        Class<?> type = target.getClass();
+        while (type != null) {
+            try {
+                Field field = type.getDeclaredField(name);
+                field.setAccessible(true);
+                field.set(target, value);
+                return;
+            } catch (NoSuchFieldException e) {
+                type = type.getSuperclass();
+            }
+        }
+        throw new NoSuchFieldException(name);
+    }
+
     @Test
     void rejectsAnUnknownFeed() {
-        assertThatThrownBy(() -> service.discover("NONSENSE"))
+        assertThatThrownBy(() -> service.discover("NONSENSE", List.of()))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("Unknown game feed");
         verifyNoInteractions(igdb);
@@ -83,9 +112,9 @@ class GameServiceTest {
 
     @Test
     void mapsAFeedThroughTheSearchResultShape() {
-        when(igdb.upcoming()).thenReturn(List.of(game(1, "Silksong")));
+        when(igdb.upcoming(List.of())).thenReturn(List.of(game(1, "Silksong")));
 
-        List<GameSearchResultDto> results = service.discover(GameFeed.UPCOMING);
+        List<GameSearchResultDto> results = service.discover(GameFeed.UPCOMING, List.of());
 
         assertThat(results).hasSize(1);
         assertThat(results.get(0).name()).isEqualTo("Silksong");
@@ -95,35 +124,138 @@ class GameServiceTest {
 
     @Test
     void repeatedFeedIsServedFromCache() {
-        when(igdb.upcoming()).thenReturn(List.of(game(1, "Silksong")));
+        when(igdb.upcoming(List.of())).thenReturn(List.of(game(1, "Silksong")));
 
-        service.discover(GameFeed.UPCOMING);
-        service.discover(GameFeed.UPCOMING);
+        service.discover(GameFeed.UPCOMING, List.of());
+        service.discover(GameFeed.UPCOMING, List.of());
 
-        verify(igdb, times(1)).upcoming();
+        verify(igdb, times(1)).upcoming(List.of());
     }
 
     /** One feed's cache must never answer another's question. */
     @Test
     void feedsAreCachedSeparately() {
-        when(igdb.upcoming()).thenReturn(List.of(game(1, "Silksong")));
-        when(igdb.topRated()).thenReturn(List.of(game(2, "Balatro")));
+        when(igdb.upcoming(List.of())).thenReturn(List.of(game(1, "Silksong")));
+        when(igdb.topRated(List.of())).thenReturn(List.of(game(2, "Balatro")));
 
-        assertThat(service.discover(GameFeed.UPCOMING).get(0).name()).isEqualTo("Silksong");
-        assertThat(service.discover(GameFeed.TOP_RATED).get(0).name()).isEqualTo("Balatro");
+        assertThat(service.discover(GameFeed.UPCOMING, List.of()).get(0).name()).isEqualTo("Silksong");
+        assertThat(service.discover(GameFeed.TOP_RATED, List.of()).get(0).name()).isEqualTo("Balatro");
 
-        verify(igdb, times(1)).upcoming();
-        verify(igdb, times(1)).topRated();
+        verify(igdb, times(1)).upcoming(List.of());
+        verify(igdb, times(1)).topRated(List.of());
+    }
+
+    /**
+     * The chips send our platform codes; IGDB only understands its own slugs,
+     * and the translation is the same game_platform.igdb_slug mapping search
+     * uses — so the filter and the search pre-selection can never disagree.
+     */
+    @Test
+    void translatesPlatformCodesToIgdbSlugs() {
+        when(platformRepository.findAllByOrderBySortOrderAsc())
+                .thenReturn(List.of(platform("PC", "win"), platform("SWITCH_2", "switch-2")));
+        when(igdb.upcoming(List.of("switch-2"))).thenReturn(List.of(game(1, "Silksong")));
+
+        List<GameSearchResultDto> results =
+                service.discover(GameFeed.UPCOMING, List.of("SWITCH_2"));
+
+        assertThat(results).hasSize(1);
+        verify(igdb).upcoming(List.of("switch-2"));
+    }
+
+    /**
+     * A game on both PC and a console, found while filtering to the console,
+     * must resolve to the console — PC sorts first, so the naive "first match
+     * in display order" would file it under exactly the platform the user
+     * filtered out, and Add would save it that way.
+     */
+    @Test
+    void resolvesPlatformAgainstTheFilterNotJustSortOrder() {
+        when(platformRepository.findAllByOrderBySortOrderAsc())
+                .thenReturn(List.of(platform("PC", "win"), platform("SWITCH_2", "switch-2")));
+        IgdbClient.IgdbGame multi = new IgdbClient.IgdbGame(
+                1, "Multiplatform", LocalDate.of(2027, 1, 1), "co1",
+                List.of("win", "switch-2"), null, null);
+        when(igdb.upcoming(List.of("switch-2"))).thenReturn(List.of(multi));
+
+        List<GameSearchResultDto> filtered =
+                service.discover(GameFeed.UPCOMING, List.of("SWITCH_2"));
+
+        assertThat(filtered.get(0).platformCode()).isEqualTo("SWITCH_2");
+    }
+
+    /** With no filter it still falls back to display order, as search does. */
+    @Test
+    void resolvesPlatformBySortOrderWhenUnfiltered() {
+        when(platformRepository.findAllByOrderBySortOrderAsc())
+                .thenReturn(List.of(platform("PC", "win"), platform("SWITCH_2", "switch-2")));
+        IgdbClient.IgdbGame multi = new IgdbClient.IgdbGame(
+                1, "Multiplatform", LocalDate.of(2027, 1, 1), "co1",
+                List.of("win", "switch-2"), null, null);
+        when(igdb.upcoming(List.of())).thenReturn(List.of(multi));
+
+        assertThat(service.discover(GameFeed.UPCOMING, List.of()).get(0).platformCode())
+                .isEqualTo("PC");
+    }
+
+    /** A platform with no slug mapped simply cannot be filtered on. */
+    @Test
+    void skipsPlatformsWithNoSlugMapped() {
+        when(platformRepository.findAllByOrderBySortOrderAsc())
+                .thenReturn(List.of(platform("RETRO", null), platform("PS5", "ps5")));
+        when(igdb.topRated(List.of("ps5"))).thenReturn(List.of());
+
+        service.discover(GameFeed.TOP_RATED, List.of("RETRO", "PS5"));
+
+        verify(igdb).topRated(List.of("ps5"));
+    }
+
+    @Test
+    void rejectsAnUnknownPlatform() {
+        when(platformRepository.findAllByOrderBySortOrderAsc())
+                .thenReturn(List.of(platform("PS5", "ps5")));
+
+        assertThatThrownBy(() -> service.discover(GameFeed.UPCOMING, List.of("DREAMCAST")))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Unknown game platform");
+        verifyNoInteractions(igdb);
+    }
+
+    /** The selection is part of the question, so it must be part of the key. */
+    @Test
+    void differentPlatformSelectionsAreCachedSeparately() {
+        when(platformRepository.findAllByOrderBySortOrderAsc())
+                .thenReturn(List.of(platform("PC", "win"), platform("PS5", "ps5")));
+        when(igdb.upcoming(List.of("win"))).thenReturn(List.of(game(1, "A PC Game")));
+        when(igdb.upcoming(List.of("ps5"))).thenReturn(List.of(game(2, "A PS5 Game")));
+
+        assertThat(service.discover(GameFeed.UPCOMING, List.of("PC")).get(0).name())
+                .isEqualTo("A PC Game");
+        assertThat(service.discover(GameFeed.UPCOMING, List.of("PS5")).get(0).name())
+                .isEqualTo("A PS5 Game");
+    }
+
+    /** Order of the chips clicked must not split the cache entry. */
+    @Test
+    void platformSelectionOrderDoesNotAffectTheCacheKey() {
+        when(platformRepository.findAllByOrderBySortOrderAsc())
+                .thenReturn(List.of(platform("PC", "win"), platform("PS5", "ps5")));
+        when(igdb.upcoming(List.of("win", "ps5"))).thenReturn(List.of(game(1, "Both")));
+
+        service.discover(GameFeed.UPCOMING, List.of("PC", "PS5"));
+        service.discover(GameFeed.UPCOMING, List.of("PS5", "PC"));
+
+        verify(igdb, times(1)).upcoming(List.of("win", "ps5"));
     }
 
     @Test
     void cachedFeedExpires() {
-        when(igdb.popular()).thenReturn(List.of());
+        when(igdb.popular(List.of())).thenReturn(List.of());
 
-        service.discover(GameFeed.POPULAR);
+        service.discover(GameFeed.POPULAR, List.of());
         clock.advance(Duration.ofHours(7));
-        service.discover(GameFeed.POPULAR);
+        service.discover(GameFeed.POPULAR, List.of());
 
-        verify(igdb, times(2)).popular();
+        verify(igdb, times(2)).popular(List.of());
     }
 }

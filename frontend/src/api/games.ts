@@ -68,10 +68,14 @@ export function useGameSearch(query: string) {
  * when the tab is switched back and forth. `retry: false` for the same reason
  * as search: no credentials means a 503 worth showing immediately.
  */
-export function useGameDiscover(feed: GameFeed) {
+export function useGameDiscover(feed: GameFeed, platforms: string[] = []) {
+  // Sorted so the same selection always produces the same key and URL,
+  // matching how the backend keys its own cache.
+  const codes = [...platforms].sort();
+  const query = codes.map((c) => `&platforms=${encodeURIComponent(c)}`).join("");
   return useQuery({
-    queryKey: ["game-discover", feed],
-    queryFn: () => api<GameSearchResult[]>(`/api/games/discover?feed=${feed}`),
+    queryKey: ["game-discover", feed, codes.join(",")],
+    queryFn: () => api<GameSearchResult[]>(`/api/games/discover?feed=${feed}${query}`),
     staleTime: 60 * 60 * 1000,
     retry: false,
   });

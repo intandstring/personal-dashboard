@@ -210,7 +210,7 @@ class IgdbClientTest {
             server.enqueue(TOKEN_PATH, 200, TOKEN_OK);
             server.enqueue(GAMES_PATH, 200, "[]");
 
-            clientAtFixedTime(server).upcoming();
+            clientAtFixedTime(server).upcoming(List.of());
 
             String body = server.receivedFor(GAMES_PATH).get(0).body();
             assertThat(body).contains("first_release_date > " + NOW.getEpochSecond());
@@ -234,7 +234,7 @@ class IgdbClientTest {
             server.enqueue(TOKEN_PATH, 200, TOKEN_OK);
             server.enqueue(GAMES_PATH, 200, "[]");
 
-            clientAtFixedTime(server).topRated();
+            clientAtFixedTime(server).topRated(List.of());
 
             String body = server.receivedFor(GAMES_PATH).get(0).body();
             long sixMonthsAgo = NOW.minusSeconds(182L * 24 * 60 * 60).getEpochSecond();
@@ -260,12 +260,14 @@ class IgdbClientTest {
             server.enqueue(GAMES_PATH, 200,
                     "[{\"id\":3,\"name\":\"Three\"},{\"id\":7,\"name\":\"Seven\"}]");
 
-            List<IgdbClient.IgdbGame> games = clientAtFixedTime(server).popular();
+            List<IgdbClient.IgdbGame> games = clientAtFixedTime(server).popular(List.of());
 
             assertThat(games).extracting(IgdbClient.IgdbGame::name)
                     .containsExactly("Seven", "Three");
             assertThat(server.receivedFor(GAMES_PATH).get(0).body())
-                    .contains("where id = (7,3);");
+                    .contains("where id = (7,3)")
+                    // Popular gets the same main-games-only filter as the others.
+                    .contains("game_type = 0");
         }
     }
 
@@ -276,8 +278,76 @@ class IgdbClientTest {
             server.enqueue(TOKEN_PATH, 200, TOKEN_OK);
             server.enqueue(POPULARITY_PATH, 200, "[]");
 
-            assertThat(clientAtFixedTime(server).popular()).isEmpty();
+            assertThat(clientAtFixedTime(server).popular(List.of())).isEmpty();
             assertThat(server.receivedFor(GAMES_PATH)).isEmpty();
+        }
+    }
+
+    /**
+     * "(...)" is Apicalypse's any-of, so a game on a console *and* PC still
+     * matches — what matters is whether you can play it, not exclusivity.
+     */
+    @Test
+    void restrictsAFeedToTheChosenPlatforms() throws IOException {
+        try (StubHttpServer server = new StubHttpServer()) {
+            server.enqueue(TOKEN_PATH, 200, TOKEN_OK);
+            server.enqueue(GAMES_PATH, 200, "[]");
+
+            clientAtFixedTime(server).upcoming(List.of("ps5", "switch-2"));
+
+            assertThat(server.receivedFor(GAMES_PATH).get(0).body())
+                    .contains("platforms.slug = (\"ps5\",\"switch-2\")");
+        }
+    }
+
+    /** No selection means no filter — not an empty grid. */
+    @Test
+    void noPlatformSelectionAddsNoFilter() {
+        assertThat(IgdbClient.platformFilter(List.of())).isEmpty();
+        assertThat(IgdbClient.platformFilter(null)).isEmpty();
+    }
+
+    /** Slugs come from our own table, but they are still quoted strings. */
+    @Test
+    void escapesPlatformSlugs() {
+        assertThat(IgdbClient.platformFilter(List.of("a\"b")))
+                .isEqualTo(" & platforms.slug = (\"a\\\"b\")");
+    }
+
+    /**
+     * The platform filter applies on the second call, so the id pool has to be
+     * bigger than the grid or a filtered feed would come back half empty.
+     */
+    @Test
+    void popularOverFetchesIdsSoFilteringStillFillsTheGrid() throws IOException {
+        try (StubHttpServer server = new StubHttpServer()) {
+            server.enqueue(TOKEN_PATH, 200, TOKEN_OK);
+            server.enqueue(POPULARITY_PATH, 200, "[]");
+
+            clientAtFixedTime(server).popular(List.of("ps5"));
+
+            assertThat(server.receivedFor(POPULARITY_PATH).get(0).body()).contains("limit 60;");
+        }
+    }
+
+    /** Popularity returns far more ids than the grid shows; only 12 survive. */
+    @Test
+    void popularCapsTheGridAtTheFeedLimit() throws IOException {
+        try (StubHttpServer server = new StubHttpServer()) {
+            server.enqueue(TOKEN_PATH, 200, TOKEN_OK);
+            String pop = java.util.stream.IntStream.rangeClosed(1, 20)
+                    .mapToObj(i -> "{\"game_id\":" + i + ",\"value\":" + (100 - i) + "}")
+                    .collect(java.util.stream.Collectors.joining(",", "[", "]"));
+            String games = java.util.stream.IntStream.rangeClosed(1, 20)
+                    .mapToObj(i -> "{\"id\":" + i + ",\"name\":\"G" + i + "\"}")
+                    .collect(java.util.stream.Collectors.joining(",", "[", "]"));
+            server.enqueue(POPULARITY_PATH, 200, pop);
+            server.enqueue(GAMES_PATH, 200, games);
+
+            List<IgdbClient.IgdbGame> result = clientAtFixedTime(server).popular(List.of());
+
+            assertThat(result).hasSize(12);
+            assertThat(result.get(0).name()).isEqualTo("G1");
         }
     }
 
@@ -287,7 +357,7 @@ class IgdbClientTest {
             server.enqueue(TOKEN_PATH, 200, TOKEN_OK);
             server.enqueue(GAMES_PATH, 500, "{}");
 
-            assertThatThrownBy(() -> clientAtFixedTime(server).upcoming())
+            assertThatThrownBy(() -> clientAtFixedTime(server).upcoming(List.of()))
                     .isInstanceOf(UpstreamException.class)
                     .hasMessage("Game discovery is unavailable");
         }

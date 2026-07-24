@@ -116,7 +116,7 @@ class GameControllerTest {
     /** A feed hit is shaped exactly like a search hit, so Add reuses one path. */
     @Test
     void discoverReturnsAFeed() throws Exception {
-        when(gameService.discover(GameFeed.UPCOMING)).thenReturn(List.of(new GameSearchResultDto(
+        when(gameService.discover(GameFeed.UPCOMING, List.of())).thenReturn(List.of(new GameSearchResultDto(
                 305152, "Hollow Knight: Silksong", LocalDate.of(2027, 3, 1), "co2abc", "SWITCH_2",
                 null, "Team Cherry")));
 
@@ -128,9 +128,29 @@ class GameControllerTest {
                 .andExpect(jsonPath("$[0].platformCode").value("SWITCH_2"));
     }
 
+    /** Repeated ?platforms= params bind to a list and reach the service. */
+    @Test
+    void discoverPassesThePlatformFilterThrough() throws Exception {
+        when(gameService.discover(GameFeed.UPCOMING, List.of("PS5", "SWITCH_2")))
+                .thenReturn(List.of());
+
+        mockMvc.perform(get("/api/games/discover?feed=UPCOMING&platforms=PS5&platforms=SWITCH_2"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void discoverRejectsAnUnknownPlatform() throws Exception {
+        when(gameService.discover(GameFeed.UPCOMING, List.of("DREAMCAST")))
+                .thenThrow(new BadRequestException("Unknown game platform 'DREAMCAST'"));
+
+        mockMvc.perform(get("/api/games/discover?feed=UPCOMING&platforms=DREAMCAST"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Unknown game platform 'DREAMCAST'"));
+    }
+
     @Test
     void discoverRejectsAnUnknownFeed() throws Exception {
-        when(gameService.discover("NONSENSE"))
+        when(gameService.discover("NONSENSE", List.of()))
                 .thenThrow(new BadRequestException("Unknown game feed 'NONSENSE'"));
 
         mockMvc.perform(get("/api/games/discover?feed=NONSENSE"))
@@ -140,7 +160,7 @@ class GameControllerTest {
 
     @Test
     void discoverIsUnavailableWithoutCredentials() throws Exception {
-        when(gameService.discover(GameFeed.POPULAR)).thenThrow(new NotConfiguredException(
+        when(gameService.discover(GameFeed.POPULAR, List.of())).thenThrow(new NotConfiguredException(
                 "Game search needs IGDB credentials"));
 
         mockMvc.perform(get("/api/games/discover?feed=POPULAR"))
