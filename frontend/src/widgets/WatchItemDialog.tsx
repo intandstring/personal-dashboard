@@ -19,6 +19,7 @@ import type {
 import { MEDIA_MOVIE, MEDIA_TV } from "@/api/types/watching";
 import { defaultCode } from "@/api/types/lookup";
 import { tmdbPoster, tmdbProviderLogo } from "@/lib/artwork";
+import { useReseedOnOpen } from "@/hooks/useReseedOnOpen";
 import { MediaSearchPicker } from "@/components/MediaSearchPicker";
 import { OptionalDateField } from "@/components/OptionalDateField";
 import { Button } from "@/components/ui/button";
@@ -84,20 +85,14 @@ export function WatchItemDialog({
   const [startedAt, setStartedAt] = useState("");
   const [endedAt, setEndedAt] = useState("");
   const [notes, setNotes] = useState("");
-  const [lastKey, setLastKey] = useState("");
 
   // Search text lives here so the picker stays uncontrolled by the form.
   const [query, setQuery] = useState("");
   const { data: results, isFetching, error } = useMediaSearch(query);
 
-  // Re-seed form state each time the dialog opens for a different target.
   // Statuses arrive asynchronously, so key on the default too.
-  // Closing clears the seed key, so reopening — even to add another title —
-  // always re-seeds instead of keeping the last one's typed-in values.
-  if (!dialog.open && lastKey !== "") setLastKey("");
   const key = `${dialog.open}-${editing?.id ?? "new"}-${defaultStatus}`;
-  if (dialog.open && key !== lastKey) {
-    setLastKey(key);
+  useReseedOnOpen(dialog.open, key, () => {
     setTitle(editing?.title ?? "");
     setMediaType(editing?.mediaType ?? MEDIA_MOVIE);
     setStatus(editing?.status ?? defaultStatus);
@@ -116,7 +111,7 @@ export function WatchItemDialog({
     setEndedAt(editing?.endedAt ?? "");
     setNotes(editing?.notes ?? "");
     setQuery("");
-  }
+  });
 
   /**
    * Picking a search result fills the form and leaves every field editable —
