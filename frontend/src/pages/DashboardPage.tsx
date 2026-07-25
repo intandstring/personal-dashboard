@@ -4,7 +4,13 @@ import type { Layout } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import { FolderInput } from "lucide-react";
 import { useLayout, useSaveLayout } from "@/api/layout";
-import { useCreatePane, useDeletePane, usePanes, useRenamePane } from "@/api/panes";
+import {
+  useCreatePane,
+  useDeletePane,
+  usePanes,
+  useRenamePane,
+  useReorderPanes,
+} from "@/api/panes";
 import type { WidgetLayout } from "@/api/types/layout";
 import type { Pane } from "@/api/types/pane";
 import { AddWidgetPicker } from "@/components/AddWidgetPicker";
@@ -88,6 +94,7 @@ export function DashboardPage() {
   const createPane = useCreatePane();
   const renamePane = useRenamePane();
   const deletePane = useDeletePane();
+  const reorderPanes = useReorderPanes();
   const { ref: containerRef, width } = useElementWidth<HTMLDivElement>();
 
   // Local copy of all layout rows (including disabled ones); authoritative
@@ -264,6 +271,7 @@ export function DashboardPage() {
           onAdd={() => setPaneDialog({ open: true, paneId: null, name: "" })}
           onRename={(pane) => setPaneDialog({ open: true, paneId: pane.id, name: pane.name })}
           onDelete={onDeletePane}
+          onReorder={(orderedIds) => reorderPanes.mutate(orderedIds)}
         />
       )}
       <main className="p-4">

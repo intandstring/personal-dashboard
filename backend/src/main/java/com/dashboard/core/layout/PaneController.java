@@ -34,6 +34,12 @@ public class PaneController {
         return paneService.create(request);
     }
 
+    // Declared before "/{id}" so the literal segment wins the route match.
+    @PutMapping("/reorder")
+    public List<PaneDto> reorder(@RequestBody @Valid PaneReorderRequest request) {
+        return paneService.reorder(request.orderedIds());
+    }
+
     @PutMapping("/{id}")
     public PaneDto rename(@PathVariable Long id, @RequestBody @Valid PaneRequest request) {
         return paneService.rename(id, request);

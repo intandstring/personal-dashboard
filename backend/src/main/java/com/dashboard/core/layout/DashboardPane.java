@@ -39,6 +39,10 @@ public class DashboardPane {
         this.name = name;
     }
 
+    public void moveTo(int sortOrder) {
+        this.sortOrder = sortOrder;
+    }
+
     public Long getId() {
         return id;
     }
