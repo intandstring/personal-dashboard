@@ -7,9 +7,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "goal")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Goal {
 
     @Id
@@ -36,9 +41,6 @@ public class Goal {
     // Code validated against the goal_status lookup table.
     @Column(nullable = false, length = 16)
     private String status;
-
-    protected Goal() {
-    }
 
     public Goal(String title, String description, double targetValue, double currentValue,
                 String unit, LocalDate deadline, String status) {
@@ -77,37 +79,5 @@ public class Goal {
         }
         double fraction = (double) subtasksDone / subtaskCount;
         this.currentValue = Math.round(targetValue * fraction * 100.0) / 100.0;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getTitle() {
-        return title;
-    }
-
-    public String getDescription() {
-        return description;
-    }
-
-    public double getTargetValue() {
-        return targetValue;
-    }
-
-    public double getCurrentValue() {
-        return currentValue;
-    }
-
-    public String getUnit() {
-        return unit;
-    }
-
-    public LocalDate getDeadline() {
-        return deadline;
-    }
-
-    public String getStatus() {
-        return status;
     }
 }

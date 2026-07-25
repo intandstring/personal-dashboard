@@ -7,10 +7,12 @@ import java.net.URISyntaxException;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class LinkService {
 
     /** New tags take the next slot, cycling the validated categorical palette. */
@@ -21,11 +23,6 @@ public class LinkService {
     private final LinkRepository repository;
     private final TagRepository tagRepository;
 
-    public LinkService(LinkRepository repository, TagRepository tagRepository) {
-        this.repository = repository;
-        this.tagRepository = tagRepository;
-    }
-
     @Transactional(readOnly = true)
     public List<LinkDto> list() {
         return repository.findAllOrdered().stream().map(LinkDto::from).toList();
@@ -33,7 +30,7 @@ public class LinkService {
 
     @Transactional
     public LinkDto create(LinkRequest request) {
-        Link link = new Link(request.name().trim(), normalizeUrl(request.url()), description(request));
+        var link = new Link(request.name().trim(), normalizeUrl(request.url()), description(request));
         link.setTags(resolveTags(request.tags()));
         return LinkDto.from(repository.save(link));
     }
@@ -59,7 +56,7 @@ public class LinkService {
         if (request.description() == null) {
             return null;
         }
-        String trimmed = request.description().trim();
+        var trimmed = request.description().trim();
         return trimmed.isEmpty() ? null : trimmed;
     }
 
@@ -69,11 +66,11 @@ public class LinkService {
      * carry a javascript:/data: scheme into an anchor tag.
      */
     private static String normalizeUrl(String raw) {
-        String trimmed = raw.trim();
-        String candidate = trimmed.matches("(?i)^https?://.*") ? trimmed : "https://" + trimmed;
+        var trimmed = raw.trim();
+        var candidate = trimmed.matches("(?i)^https?://.*") ? trimmed : "https://" + trimmed;
         try {
-            URI uri = new URI(candidate);
-            String scheme = uri.getScheme();
+            var uri = new URI(candidate);
+            var scheme = uri.getScheme();
             if (scheme == null || !(scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))
                     || uri.getHost() == null) {
                 throw new BadRequestException("That doesn't look like a web link");
@@ -92,12 +89,12 @@ public class LinkService {
         Set<String> seen = new LinkedHashSet<>();
         Set<Tag> tags = new LinkedHashSet<>();
         for (String raw : names) {
-            String name = raw.trim();
+            var name = raw.trim();
             if (name.isEmpty() || !seen.add(name.toLowerCase())) {
                 continue;
             }
             Tag tag = tagRepository.findByNameIgnoreCase(name).orElseGet(() -> {
-                Tag fresh = new Tag(name, PALETTE[(int) (tagRepository.count() % PALETTE.length)]);
+                var fresh = new Tag(name, PALETTE[(int) (tagRepository.count() % PALETTE.length)]);
                 return tagRepository.save(fresh);
             });
             tags.add(tag);

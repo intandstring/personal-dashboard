@@ -10,9 +10,14 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "goal_subtask")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class GoalSubtask {
 
     @Id
@@ -35,9 +40,6 @@ public class GoalSubtask {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    protected GoalSubtask() {
-    }
-
     public GoalSubtask(Goal goal, String title, boolean done, int sortOrder) {
         this.goal = goal;
         this.title = title;
@@ -49,29 +51,5 @@ public class GoalSubtask {
     public void update(String title, boolean done) {
         this.title = title;
         this.done = done;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public Goal getGoal() {
-        return goal;
-    }
-
-    public String getTitle() {
-        return title;
-    }
-
-    public boolean isDone() {
-        return done;
-    }
-
-    public int getSortOrder() {
-        return sortOrder;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 }

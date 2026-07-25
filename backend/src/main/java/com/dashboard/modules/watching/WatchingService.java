@@ -119,11 +119,11 @@ public class WatchingService {
      * share an entry.
      */
     public List<MediaSearchResultDto> search(String query) {
-        String trimmed = query == null ? "" : query.trim();
+        var trimmed = query == null ? "" : query.trim();
         if (trimmed.length() < 2) {
             throw new BadRequestException("Title search needs at least 2 characters");
         }
-        String key = trimmed.toLowerCase(Locale.ROOT);
+        var key = trimmed.toLowerCase(Locale.ROOT);
         return searchCache.get(key, () -> tmdb.search(trimmed));
     }
 
@@ -147,13 +147,13 @@ public class WatchingService {
         if (!WatchFeed.isKnown(feed)) {
             throw new BadRequestException("Unknown watch feed '%s'".formatted(feed));
         }
-        String type = mediaType == null || mediaType.isBlank() ? null : mediaType;
+        var type = mediaType == null || mediaType.isBlank() ? null : mediaType;
         if (type != null && !WatchItem.MOVIE.equals(type) && !WatchItem.TV.equals(type)) {
             throw new BadRequestException(
                     "Unknown media type '%s' — expected MOVIE or TV".formatted(type));
         }
         int wanted = PageDto.clampPage(page);
-        String key = feed + "|" + (type == null ? "ALL" : type) + "|" + wanted;
+        var key = feed + "|" + (type == null ? "ALL" : type) + "|" + wanted;
         List<MediaSearchResultDto> fresh = trendingCache.get(key, () -> WatchFeed.TRENDING.equals(feed)
                 ? tmdb.trending(type, wanted)
                 : topRated(type, wanted));
@@ -188,7 +188,7 @@ public class WatchingService {
             throw new BadRequestException(
                     "Unknown media type '%s' — expected MOVIE or TV".formatted(mediaType));
         }
-        String key = mediaType + ":" + tmdbId;
+        var key = mediaType + ":" + tmdbId;
         return providersCache.get(key, () -> tmdb.watchProviders(mediaType, tmdbId, region));
     }
 
@@ -232,7 +232,7 @@ public class WatchingService {
         if (request.endedAt() == null) {
             return;
         }
-        WatchStatus status = statusRepository.findById(request.status()).orElseThrow();
+        var status = statusRepository.findById(request.status()).orElseThrow();
         EndDateRule.requireAllowed(status.hasEndDate(), status.getLabel(), "An item");
     }
 }

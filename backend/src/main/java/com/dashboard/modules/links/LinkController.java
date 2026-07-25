@@ -2,6 +2,7 @@ package com.dashboard.modules.links;
 
 import jakarta.validation.Valid;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,13 +16,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/links")
+@RequiredArgsConstructor
 public class LinkController {
 
     private final LinkService linkService;
-
-    public LinkController(LinkService linkService) {
-        this.linkService = linkService;
-    }
 
     @GetMapping
     public List<LinkDto> list() {

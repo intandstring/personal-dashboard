@@ -67,7 +67,7 @@ class IgdbTokenProviderTest {
             // the second call must go back to Twitch.
             server.enqueue(TOKEN_PATH, 200, "{\"access_token\":\"first\",\"expires_in\":120}");
             server.enqueue(TOKEN_PATH, 200, "{\"access_token\":\"second\",\"expires_in\":5184000}");
-            MutableClock clock = new MutableClock();
+            var clock = new MutableClock();
             IgdbTokenProvider tokens =
                     new IgdbTokenProvider(server.baseUrl(), "id", "secret", clock);
 

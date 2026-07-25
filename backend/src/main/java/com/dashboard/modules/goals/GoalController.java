@@ -3,6 +3,7 @@ package com.dashboard.modules.goals;
 import com.dashboard.core.lookup.LookupDto;
 import jakarta.validation.Valid;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,13 +17,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/goals")
+@RequiredArgsConstructor
 public class GoalController {
 
     private final GoalService goalService;
-
-    public GoalController(GoalService goalService) {
-        this.goalService = goalService;
-    }
 
     @GetMapping("/statuses")
     public List<LookupDto> statuses() {

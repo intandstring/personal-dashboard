@@ -38,12 +38,12 @@ class TtlCacheTest {
 
     @Test
     void secondCallWithinTtlIsServedFromCache() {
-        MutableClock clock = new MutableClock();
+        var clock = new MutableClock();
         TtlCache<String, Integer> cache = new TtlCache<>(clock, Duration.ofMinutes(10), 100);
-        AtomicInteger loads = new AtomicInteger();
+        var loads = new AtomicInteger();
 
-        Integer first = cache.get("key", () -> loads.incrementAndGet());
-        Integer second = cache.get("key", () -> loads.incrementAndGet());
+        var first = cache.get("key", () -> loads.incrementAndGet());
+        var second = cache.get("key", () -> loads.incrementAndGet());
 
         assertThat(first).isEqualTo(1);
         assertThat(second).isEqualTo(1);
@@ -52,13 +52,13 @@ class TtlCacheTest {
 
     @Test
     void entryExpiresAfterTtlElapses() {
-        MutableClock clock = new MutableClock();
+        var clock = new MutableClock();
         TtlCache<String, Integer> cache = new TtlCache<>(clock, Duration.ofMinutes(10), 100);
-        AtomicInteger loads = new AtomicInteger();
+        var loads = new AtomicInteger();
 
         cache.get("key", () -> loads.incrementAndGet());
         clock.advance(Duration.ofMinutes(11));
-        Integer afterExpiry = cache.get("key", () -> loads.incrementAndGet());
+        var afterExpiry = cache.get("key", () -> loads.incrementAndGet());
 
         assertThat(afterExpiry).isEqualTo(2);
         assertThat(loads).hasValue(2);
@@ -66,9 +66,9 @@ class TtlCacheTest {
 
     @Test
     void distinctKeysAreCachedSeparately() {
-        MutableClock clock = new MutableClock();
+        var clock = new MutableClock();
         TtlCache<String, Integer> cache = new TtlCache<>(clock, Duration.ofMinutes(10), 100);
-        AtomicInteger loads = new AtomicInteger();
+        var loads = new AtomicInteger();
 
         cache.get("a", () -> loads.incrementAndGet());
         cache.get("b", () -> loads.incrementAndGet());
@@ -79,7 +79,7 @@ class TtlCacheTest {
 
     @Test
     void mapIsClearedOnTheCallThatFindsItPastMaxSize() {
-        MutableClock clock = new MutableClock();
+        var clock = new MutableClock();
         TtlCache<String, Integer> cache = new TtlCache<>(clock, Duration.ofMinutes(10), 2);
 
         // The size check runs before the insert, so the map can briefly hold

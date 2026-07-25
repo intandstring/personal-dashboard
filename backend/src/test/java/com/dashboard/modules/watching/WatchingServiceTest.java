@@ -74,7 +74,7 @@ class WatchingServiceTest {
     /** Lookup rows have no public constructor; the tests need one anyway. */
     private static WatchStatus status(String code, String label, String endDateLabel) {
         try {
-            WatchStatus status = new WatchStatus();
+            var status = new WatchStatus();
             setField(status, "code", code);
             setField(status, "label", label);
             setField(status, "endDateLabel", endDateLabel);
@@ -89,7 +89,7 @@ class WatchingServiceTest {
         Class<?> type = target.getClass();
         while (type != null) {
             try {
-                Field field = type.getDeclaredField(name);
+                var field = type.getDeclaredField(name);
                 field.setAccessible(true);
                 field.set(target, value);
                 return;
@@ -132,7 +132,7 @@ class WatchingServiceTest {
                 "Severance", WatchItem.TV, "WATCHING", null, null, null, null, null,
                 null, 2, 5, 2, null, null, null, null, null);
 
-        WatchItemDto created = service.create(request);
+        var created = service.create(request);
 
         assertThat(created.season()).isEqualTo(2);
         assertThat(created.episode()).isEqualTo(5);
@@ -142,12 +142,12 @@ class WatchingServiceTest {
     void storesPerSeasonEpisodeCounts() {
         knownStatus("WATCHING", "Watching", null);
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        Map<Integer, Integer> counts = Map.of(1, 8, 2, 10);
+        var counts = Map.of(1, 8, 2, 10);
         WatchItemRequest request = new WatchItemRequest(
                 "Severance", WatchItem.TV, "WATCHING", 95396, null, null, null, null,
                 8.4, 2, 5, 2, counts, null, null, null, null);
 
-        WatchItemDto created = service.create(request);
+        var created = service.create(request);
 
         assertThat(created.seasonEpisodeCounts()).isEqualTo(counts);
         assertThat(created.tmdbRating()).isEqualTo(8.4);
@@ -355,7 +355,7 @@ class WatchingServiceTest {
 
     @Test
     void providersUseTheConfiguredRegionAndCache() {
-        List<WatchProviderDto> provs = List.of(new WatchProviderDto("Netflix", "/n.jpg"));
+        var provs = List.of(new WatchProviderDto("Netflix", "/n.jpg"));
         when(tmdb.watchProviders(WatchItem.TV, 95396, "US")).thenReturn(provs);
 
         assertThat(service.providers(WatchItem.TV, 95396)).isEqualTo(provs);

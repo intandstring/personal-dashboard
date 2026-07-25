@@ -4,20 +4,16 @@ import com.dashboard.core.error.BadRequestException;
 import com.dashboard.core.error.NotFoundException;
 import java.time.LocalDate;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class PlannerService {
 
     private final PlannerEventRepository repository;
     private final PlannerCategoryRepository categoryRepository;
-
-    public PlannerService(PlannerEventRepository repository,
-                          PlannerCategoryRepository categoryRepository) {
-        this.repository = repository;
-        this.categoryRepository = categoryRepository;
-    }
 
     @Transactional(readOnly = true)
     public List<PlannerCategoryDto> listCategories() {

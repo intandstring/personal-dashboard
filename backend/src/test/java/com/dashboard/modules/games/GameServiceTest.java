@@ -78,7 +78,7 @@ class GameServiceTest {
     /** Lookup rows have no public constructor; the tests need one anyway. */
     private static GamePlatform platform(String code, String igdbSlug) {
         try {
-            GamePlatform platform = new GamePlatform();
+            var platform = new GamePlatform();
             setField(platform, "code", code);
             setField(platform, "igdbSlug", igdbSlug);
             return platform;
@@ -92,7 +92,7 @@ class GameServiceTest {
         Class<?> type = target.getClass();
         while (type != null) {
             try {
-                Field field = type.getDeclaredField(name);
+                var field = type.getDeclaredField(name);
                 field.setAccessible(true);
                 field.set(target, value);
                 return;
@@ -262,8 +262,8 @@ class GameServiceTest {
         }
         when(igdb.upcoming(List.of())).thenReturn(List.copyOf(pool));
 
-        PageDto<GameSearchResultDto> first = service.discover(GameFeed.UPCOMING, List.of(), 1);
-        PageDto<GameSearchResultDto> third = service.discover(GameFeed.UPCOMING, List.of(), 3);
+        var first = service.discover(GameFeed.UPCOMING, List.of(), 1);
+        var third = service.discover(GameFeed.UPCOMING, List.of(), 3);
 
         assertThat(first.results()).hasSize(12);
         assertThat(first.results().get(0).name()).isEqualTo("G1");
@@ -282,7 +282,7 @@ class GameServiceTest {
     void clampsPagesBeyondTheResultSet() {
         when(igdb.upcoming(List.of())).thenReturn(List.of(game(1, "Only one")));
 
-        PageDto<GameSearchResultDto> page = service.discover(GameFeed.UPCOMING, List.of(), 5);
+        var page = service.discover(GameFeed.UPCOMING, List.of(), 5);
 
         assertThat(page.page()).isEqualTo(1);
         assertThat(page.totalPages()).isEqualTo(1);

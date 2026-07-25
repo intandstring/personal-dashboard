@@ -13,10 +13,15 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 /** A named bookmark with an optional description and any number of tags. */
 @Entity
 @Table(name = "link")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Link {
 
     @Id
@@ -42,9 +47,6 @@ public class Link {
             inverseJoinColumns = @JoinColumn(name = "tag_id"))
     private Set<Tag> tags = new LinkedHashSet<>();
 
-    protected Link() {
-    }
-
     public Link(String name, String url, String description) {
         this.name = name;
         this.url = url;
@@ -60,29 +62,5 @@ public class Link {
 
     public void setTags(Set<Tag> tags) {
         this.tags = tags;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public String getUrl() {
-        return url;
-    }
-
-    public String getDescription() {
-        return description;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public Set<Tag> getTags() {
-        return tags;
     }
 }

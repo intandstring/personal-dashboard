@@ -31,10 +31,10 @@ class TmdbClientTest {
                       {"id":6384,"media_type":"person","name":"Keanu Reeves"}]}
                     """);
 
-            List<MediaSearchResultDto> results = clientFor(server).search("matrix");
+            var results = clientFor(server).search("matrix");
 
             assertThat(results).hasSize(2);
-            MediaSearchResultDto movie = results.get(0);
+            var movie = results.get(0);
             assertThat(movie.mediaType()).isEqualTo(WatchItem.MOVIE);
             assertThat(movie.title()).isEqualTo("The Matrix");
             assertThat(movie.releaseYear()).isEqualTo(1999);
@@ -54,7 +54,7 @@ class TmdbClientTest {
                       {"season_number":2,"episode_count":10}]}
                     """);
 
-            TmdbClient.SeriesInfo info = clientFor(server).seriesInfo(95396);
+            var info = clientFor(server).seriesInfo(95396);
 
             assertThat(info.totalSeasons()).isEqualTo(2);
             // Season 0 (specials) is excluded from the run.
@@ -73,7 +73,7 @@ class TmdbClientTest {
                       {"id":2,"media_type":"person","name":"Someone"}]}
                     """);
 
-            List<MediaSearchResultDto> results = clientFor(server).trending(null, 1);
+            var results = clientFor(server).trending(null, 1);
 
             assertThat(results).hasSize(1);
             assertThat(results.get(0).title()).isEqualTo("Dune");
@@ -131,7 +131,7 @@ class TmdbClientTest {
                                  "first_air_date":"2008-01-20","vote_average":8.9}]}
                     """);
 
-            List<MediaSearchResultDto> results = clientFor(server).topRated(WatchItem.TV, 1);
+            var results = clientFor(server).topRated(WatchItem.TV, 1);
 
             assertThat(results).hasSize(1);
             assertThat(results.get(0).mediaType()).isEqualTo(WatchItem.TV);
@@ -147,7 +147,7 @@ class TmdbClientTest {
 
             clientFor(server).trending(WatchItem.TV, 3);
 
-            StubHttpServer.Received request = server.receivedFor("/3/trending/tv/week").get(0);
+            var request = server.receivedFor("/3/trending/tv/week").get(0);
             assertThat(request.path()).isEqualTo("/3/trending/tv/week");
             assertThat(request.query()).contains("page=3");
         }

@@ -4,9 +4,14 @@ import com.dashboard.core.lookup.LookupEntry;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "game_platform")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class GamePlatform extends LookupEntry {
 
     @Column(nullable = false, length = 64)
@@ -19,15 +24,4 @@ public class GamePlatform extends LookupEntry {
      */
     @Column(name = "igdb_slug", length = 64)
     private String igdbSlug;
-
-    protected GamePlatform() {
-    }
-
-    public String getIcon() {
-        return icon;
-    }
-
-    public String getIgdbSlug() {
-        return igdbSlug;
-    }
 }

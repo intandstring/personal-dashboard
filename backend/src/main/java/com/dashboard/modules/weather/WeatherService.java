@@ -39,12 +39,12 @@ public class WeatherService {
         if (lon < -180 || lon > 180) {
             throw new BadRequestException("Longitude must be between -180 and 180");
         }
-        String key = "%.2f,%.2f".formatted(lat, lon);
+        var key = "%.2f,%.2f".formatted(lat, lon);
         return cache.get(key, () -> client.fetchForecast(lat, lon));
     }
 
     public List<GeoResultDto> geocode(String query) {
-        String trimmed = query == null ? "" : query.trim();
+        var trimmed = query == null ? "" : query.trim();
         if (trimmed.length() < 2) {
             throw new BadRequestException("City search needs at least 2 characters");
         }

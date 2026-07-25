@@ -43,7 +43,7 @@ class IgdbClientTest {
      */
     @Test
     void escapesQuotesAndBackslashesInTheQuery() {
-        String query = IgdbClient.apicalypse("say \"hello\" \\ now");
+        var query = IgdbClient.apicalypse("say \"hello\" \\ now");
 
         assertThat(query).contains("search \"say \\\"hello\\\" \\\\ now\";");
     }
@@ -55,7 +55,7 @@ class IgdbClientTest {
 
     @Test
     void capsQueryLength() {
-        String long_ = "x".repeat(500);
+        var long_ = "x".repeat(500);
 
         // 100-character cap, and the query is still syntactically complete.
         assertThat(IgdbClient.apicalypse(long_)).contains("search \"" + "x".repeat(100) + "\";");
@@ -72,10 +72,10 @@ class IgdbClientTest {
                       "platforms":[{"slug":"win"},{"slug":"switch"}]}]
                     """);
 
-            List<IgdbClient.IgdbGame> games = clientFor(server).search("hollow knight");
+            var games = clientFor(server).search("hollow knight");
 
             assertThat(games).hasSize(1);
-            IgdbClient.IgdbGame game = games.get(0);
+            var game = games.get(0);
             assertThat(game.id()).isEqualTo(1905);
             assertThat(game.name()).isEqualTo("Hollow Knight");
             assertThat(game.releasedAt()).isEqualTo(LocalDate.of(2017, 2, 24));
@@ -97,7 +97,7 @@ class IgdbClientTest {
                         {"company":{"name":"A Publisher"},"developer":false}]}]
                     """);
 
-            IgdbClient.IgdbGame game = clientFor(server).search("hollow").get(0);
+            var game = clientFor(server).search("hollow").get(0);
 
             assertThat(game.aggregatedRating()).isEqualTo(88.5);
             assertThat(game.developer()).isEqualTo("Team Cherry");
@@ -144,7 +144,7 @@ class IgdbClientTest {
             server.enqueue(TOKEN_PATH, 200, TOKEN_OK);
             server.enqueue(GAMES_PATH, 200, "[{\"id\":7,\"name\":\"Untitled\"}]");
 
-            IgdbClient.IgdbGame game = clientFor(server).search("untitled").get(0);
+            var game = clientFor(server).search("untitled").get(0);
 
             assertThat(game.releasedAt()).isNull();
             assertThat(game.coverImageId()).isNull();
@@ -160,7 +160,7 @@ class IgdbClientTest {
 
             clientFor(server).search("hades");
 
-            StubHttpServer.Received request = server.receivedFor(GAMES_PATH).get(0);
+            var request = server.receivedFor(GAMES_PATH).get(0);
             assertThat(request.method()).isEqualTo("POST");
             assertThat(request.clientId()).isEqualTo("id");
             assertThat(request.authorization()).isEqualTo("Bearer abc");
@@ -181,10 +181,10 @@ class IgdbClientTest {
             server.enqueue(GAMES_PATH, 401, "{}");
             server.enqueue(GAMES_PATH, 200, "[{\"id\":1,\"name\":\"Hades\"}]");
 
-            List<IgdbClient.IgdbGame> games = clientFor(server).search("hades");
+            var games = clientFor(server).search("hades");
 
             assertThat(games).hasSize(1);
-            List<StubHttpServer.Received> calls = server.receivedFor(GAMES_PATH);
+            var calls = server.receivedFor(GAMES_PATH);
             assertThat(calls).hasSize(2);
             assertThat(calls.get(0).authorization()).isEqualTo("Bearer stale");
             assertThat(calls.get(1).authorization()).isEqualTo("Bearer fresh");
@@ -212,7 +212,7 @@ class IgdbClientTest {
 
             clientAtFixedTime(server).upcoming(List.of());
 
-            String body = server.receivedFor(GAMES_PATH).get(0).body();
+            var body = server.receivedFor(GAMES_PATH).get(0).body();
             assertThat(body).contains("first_release_date > " + NOW.getEpochSecond());
             // game_type, not the retired "category" — filtering on that one
             // silently returns nothing instead of failing.
@@ -236,7 +236,7 @@ class IgdbClientTest {
 
             clientAtFixedTime(server).topRated(List.of());
 
-            String body = server.receivedFor(GAMES_PATH).get(0).body();
+            var body = server.receivedFor(GAMES_PATH).get(0).body();
             long sixMonthsAgo = NOW.minusSeconds(182L * 24 * 60 * 60).getEpochSecond();
             assertThat(body).contains("first_release_date > " + sixMonthsAgo);
             assertThat(body).contains("first_release_date <= " + NOW.getEpochSecond());
@@ -260,7 +260,7 @@ class IgdbClientTest {
             server.enqueue(GAMES_PATH, 200,
                     "[{\"id\":3,\"name\":\"Three\"},{\"id\":7,\"name\":\"Seven\"}]");
 
-            List<IgdbClient.IgdbGame> games = clientAtFixedTime(server).popular(List.of());
+            var games = clientAtFixedTime(server).popular(List.of());
 
             assertThat(games).extracting(IgdbClient.IgdbGame::name)
                     .containsExactly("Seven", "Three");
@@ -347,7 +347,7 @@ class IgdbClientTest {
             server.enqueue(POPULARITY_PATH, 200, pop);
             server.enqueue(GAMES_PATH, 200, games);
 
-            List<IgdbClient.IgdbGame> result = clientAtFixedTime(server).popular(List.of());
+            var result = clientAtFixedTime(server).popular(List.of());
 
             assertThat(result).hasSize(20);
             assertThat(result.get(0).name()).isEqualTo("G1");

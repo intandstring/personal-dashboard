@@ -9,9 +9,14 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "workout")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Workout {
 
     @Id
@@ -40,9 +45,6 @@ public class Workout {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    protected Workout() {
-    }
-
     public Workout(LocalDate date, String type, int durationMinutes, LocalTime startTime,
                    Double amount, String notes) {
         this.date = date;
@@ -62,37 +64,5 @@ public class Workout {
         this.startTime = startTime;
         this.amount = amount;
         this.notes = notes;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public LocalDate getDate() {
-        return date;
-    }
-
-    public String getType() {
-        return type;
-    }
-
-    public int getDurationMinutes() {
-        return durationMinutes;
-    }
-
-    public LocalTime getStartTime() {
-        return startTime;
-    }
-
-    public Double getAmount() {
-        return amount;
-    }
-
-    public String getNotes() {
-        return notes;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 }

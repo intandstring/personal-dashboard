@@ -34,15 +34,15 @@ public final class TtlCache<K, V> {
 
     /** Returns the cached value for {@code key} if still fresh, else loads, stores, and returns it. */
     public V get(K key, Supplier<V> loader) {
-        Instant now = clock.instant();
-        Entry<V> cached = entries.get(key);
+        var now = clock.instant();
+        var cached = entries.get(key);
         if (cached != null && cached.fetchedAt().plus(ttl).isAfter(now)) {
             return cached.value();
         }
         if (entries.size() > maxSize) {
             entries.clear();
         }
-        V fresh = loader.get();
+        var fresh = loader.get();
         entries.put(key, new Entry<>(fresh, now));
         return fresh;
     }

@@ -4,9 +4,14 @@ import com.dashboard.core.lookup.LookupEntry;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "planner_category")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PlannerCategory extends LookupEntry {
 
     /**
@@ -15,11 +20,4 @@ public class PlannerCategory extends LookupEntry {
      */
     @Column(nullable = false, length = 16)
     private String color;
-
-    protected PlannerCategory() {
-    }
-
-    public String getColor() {
-        return color;
-    }
 }

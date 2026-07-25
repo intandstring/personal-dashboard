@@ -4,19 +4,16 @@ import com.dashboard.core.error.BadRequestException;
 import com.dashboard.core.error.NotFoundException;
 import java.time.LocalDate;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class WorkoutService {
 
     private final WorkoutRepository repository;
     private final WorkoutTypeRepository typeRepository;
-
-    public WorkoutService(WorkoutRepository repository, WorkoutTypeRepository typeRepository) {
-        this.repository = repository;
-        this.typeRepository = typeRepository;
-    }
 
     @Transactional(readOnly = true)
     public List<WorkoutTypeDto> listTypes() {

@@ -8,11 +8,16 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.util.Map;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "watch_item")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class WatchItem {
 
     /**
@@ -94,9 +99,6 @@ public class WatchItem {
     @Column(columnDefinition = "text")
     private String notes;
 
-    protected WatchItem() {
-    }
-
     public WatchItem(String title, String mediaType, String status, Integer tmdbId,
                      String posterPath, Integer releaseYear, String overview, Integer rating,
                      Double tmdbRating, Integer season, Integer episode, Integer totalSeasons,
@@ -147,77 +149,5 @@ public class WatchItem {
 
     public boolean isSeries() {
         return TV.equals(mediaType);
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getTitle() {
-        return title;
-    }
-
-    public String getMediaType() {
-        return mediaType;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public Integer getTmdbId() {
-        return tmdbId;
-    }
-
-    public String getPosterPath() {
-        return posterPath;
-    }
-
-    public Integer getReleaseYear() {
-        return releaseYear;
-    }
-
-    public String getOverview() {
-        return overview;
-    }
-
-    public Integer getRating() {
-        return rating;
-    }
-
-    public Double getTmdbRating() {
-        return tmdbRating;
-    }
-
-    public Integer getSeason() {
-        return season;
-    }
-
-    public Integer getEpisode() {
-        return episode;
-    }
-
-    public Integer getTotalSeasons() {
-        return totalSeasons;
-    }
-
-    public Map<Integer, Integer> getSeasonEpisodeCounts() {
-        return seasonEpisodeCounts;
-    }
-
-    public Boolean getSeriesEnded() {
-        return seriesEnded;
-    }
-
-    public LocalDate getStartedAt() {
-        return startedAt;
-    }
-
-    public LocalDate getEndedAt() {
-        return endedAt;
-    }
-
-    public String getNotes() {
-        return notes;
     }
 }

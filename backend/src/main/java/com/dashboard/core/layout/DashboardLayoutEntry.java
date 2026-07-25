@@ -7,9 +7,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "dashboard_layout")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class DashboardLayoutEntry {
 
     @Id
@@ -40,9 +45,6 @@ public class DashboardLayoutEntry {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    protected DashboardLayoutEntry() {
-    }
-
     public DashboardLayoutEntry(String widgetKey, Long paneId, int x, int y, int w, int h,
             boolean enabled) {
         this.widgetKey = widgetKey;
@@ -63,41 +65,5 @@ public class DashboardLayoutEntry {
         this.h = h;
         this.enabled = enabled;
         this.updatedAt = Instant.now();
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getWidgetKey() {
-        return widgetKey;
-    }
-
-    public Long getPaneId() {
-        return paneId;
-    }
-
-    public int getX() {
-        return x;
-    }
-
-    public int getY() {
-        return y;
-    }
-
-    public int getW() {
-        return w;
-    }
-
-    public int getH() {
-        return h;
-    }
-
-    public boolean isEnabled() {
-        return enabled;
-    }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
     }
 }

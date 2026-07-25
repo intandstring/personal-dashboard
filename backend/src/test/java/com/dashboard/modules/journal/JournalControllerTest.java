@@ -57,7 +57,7 @@ class JournalControllerTest {
     /** Markdown is stored verbatim — the API must not touch the source. */
     @Test
     void markdownSourceSurvivesRoundTrip() throws Exception {
-        String markdown = "# Heading\\n\\n- [ ] task\\n- **bold** & `code`";
+        var markdown = "# Heading\\n\\n- [ ] task\\n- **bold** & `code`";
         JournalEntryDto entry = new JournalEntryDto(
                 2L, markdown.replace("\\n", "\n"), Instant.now(), null);
         when(journalService.create(any())).thenReturn(entry);

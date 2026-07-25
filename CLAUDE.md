@@ -9,6 +9,7 @@ A modular personal dashboard built in phases (see the implementation plan): Spri
 ## Stack (fixed decisions — do not substitute)
 
 - **Backend:** Java 21, Spring Boot 4.x, Spring Data JPA, Spring Web MVC, Maven (wrapper: `./mvnw`). Note the Boot 4 modular naming: `spring-boot-starter-webmvc`, `spring-boot-starter-flyway`, per-module test starters (`spring-boot-starter-webmvc-test`), and `@WebMvcTest` lives in `org.springframework.boot.webmvc.test.autoconfigure`.
+- **Lombok** for accessor/constructor boilerplate (compile-time only — declared in `annotationProcessorPaths` and excluded from the repackaged jar). See the Lombok convention below for which annotations are allowed where.
 - **Database:** PostgreSQL 16; **all** schema changes go through Flyway — never modify schema outside Flyway
 - **Frontend:** React 18 + TypeScript + Vite, TanStack Query, Tailwind CSS, shadcn/ui, react-grid-layout, FullCalendar (React), Recharts
 - **Infra:** Docker Compose (`postgres` + `app`); multi-stage Dockerfile builds the frontend and copies `dist/` into Spring's static resources. Postgres data is in the **external** volume `personal-dashboard-pgdata` (immune to `docker compose down -v`; created once via `docker volume create`). The only way to lose data is deliberately: `docker volume rm personal-dashboard-pgdata`.
@@ -38,6 +39,7 @@ A modular personal dashboard built in phases (see the implementation plan): Spri
 
 - DTOs only at the API boundary; JPA entities are never serialized directly
 - Spring profiles: `local` (Vite dev server + proxy) and `docker`
+- **Lombok, narrowly.** Entities get `@Getter` and `@NoArgsConstructor(access = AccessLevel.PROTECTED)` (the constructor JPA requires). **Never `@Data`, `@EqualsAndHashCode`, `@ToString` or `@Setter` on an entity** — they touch every field, which drags lazy associations into loading and makes identity depend on mutable state. State-changing constructors and `update(...)` methods stay hand-written, so what an entity lets you mutate is a deliberate, readable list; `@AllArgsConstructor` is not used (it would expose `id` and make argument order silently positional). Beans use `@RequiredArgsConstructor`, except the seven with a `@Value`/`Clock` test seam (`GameService`, `WatchingService`, `WeatherService`, `IgdbClient`, `IgdbTokenProvider`, `TmdbClient`, `OpenMeteoClient`) which keep their explicit dual constructors. DTOs and requests are records — Lombok does not apply.
 - Commit at the end of each phase with message `Phase N: <summary>`
 
 ## Design language
