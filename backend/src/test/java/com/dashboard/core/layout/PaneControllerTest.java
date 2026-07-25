@@ -73,6 +73,28 @@ class PaneControllerTest {
     }
 
     @Test
+    void reorderReturnsReorderedList() throws Exception {
+        when(paneService.reorder(List.of(2L, 1L)))
+                .thenReturn(List.of(new PaneDto(2L, "Fitness", 0), new PaneDto(1L, "Dashboard", 1)));
+
+        mockMvc.perform(put("/api/panes/reorder")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"orderedIds\":[2,1]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(2))
+                .andExpect(jsonPath("$[0].sortOrder").value(0))
+                .andExpect(jsonPath("$[1].id").value(1));
+    }
+
+    @Test
+    void reorderRejectsEmptyList() throws Exception {
+        mockMvc.perform(put("/api/panes/reorder")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"orderedIds\":[]}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void deleteReturns204() throws Exception {
         mockMvc.perform(delete("/api/panes/2"))
                 .andExpect(status().isNoContent());

@@ -10,14 +10,21 @@ import static org.mockito.Mockito.when;
 
 import com.dashboard.core.error.BadRequestException;
 import com.dashboard.core.error.NotFoundException;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class PaneServiceTest {
 
     private final DashboardPaneRepository repository = mock(DashboardPaneRepository.class);
     private final PaneService service = new PaneService(repository);
+
+    /** The id is DB-generated, so set it directly for panes built in-test. */
+    private static void stubIds(DashboardPane pane, Long id) {
+        ReflectionTestUtils.setField(pane, "id", id);
+    }
 
     @Test
     void createAppendsAfterHighestSortOrder() {
@@ -61,6 +68,50 @@ class PaneServiceTest {
 
         assertThatThrownBy(() -> service.rename(9L, new PaneRequest("X")))
                 .isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void reorderAssignsSortOrderByPosition() {
+        DashboardPane a = new DashboardPane("A", 0);
+        DashboardPane b = new DashboardPane("B", 1);
+        DashboardPane c = new DashboardPane("C", 2);
+        stubIds(a, 1L);
+        stubIds(b, 2L);
+        stubIds(c, 3L);
+        when(repository.findAll()).thenReturn(List.of(a, b, c));
+        when(repository.findAllByOrderBySortOrderAscIdAsc()).thenReturn(List.of(c, a, b));
+
+        service.reorder(List.of(3L, 1L, 2L));
+
+        assertThat(c.getSortOrder()).isEqualTo(0);
+        assertThat(a.getSortOrder()).isEqualTo(1);
+        assertThat(b.getSortOrder()).isEqualTo(2);
+    }
+
+    @Test
+    void reorderRejectsIncompletePaneSet() {
+        DashboardPane a = new DashboardPane("A", 0);
+        DashboardPane b = new DashboardPane("B", 1);
+        stubIds(a, 1L);
+        stubIds(b, 2L);
+        when(repository.findAll()).thenReturn(List.of(a, b));
+
+        assertThatThrownBy(() -> service.reorder(List.of(1L)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("every pane exactly once");
+    }
+
+    @Test
+    void reorderRejectsDuplicateId() {
+        DashboardPane a = new DashboardPane("A", 0);
+        DashboardPane b = new DashboardPane("B", 1);
+        stubIds(a, 1L);
+        stubIds(b, 2L);
+        when(repository.findAll()).thenReturn(List.of(a, b));
+
+        assertThatThrownBy(() -> service.reorder(List.of(1L, 1L)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("more than once");
     }
 
     @Test
