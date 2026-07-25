@@ -39,7 +39,7 @@ public final class StubHttpServer implements AutoCloseable {
     public StubHttpServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
-            String path = exchange.getRequestURI().getPath();
+            var path = exchange.getRequestURI().getPath();
             String body;
             try (InputStream in = exchange.getRequestBody()) {
                 body = new String(in.readAllBytes(), StandardCharsets.UTF_8);
@@ -55,7 +55,7 @@ public final class StubHttpServer implements AutoCloseable {
             }
             Response response;
             synchronized (responses) {
-                Queue<Response> queue = responses.get(path);
+                var queue = responses.get(path);
                 response = queue == null || queue.isEmpty()
                         ? new Response(404, "{}")
                         // The last queued response repeats, so a test only

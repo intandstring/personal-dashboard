@@ -39,7 +39,7 @@ class FlywayMigrationTest {
         try (Connection conn = DriverManager.getConnection(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
             List<String> tables = new ArrayList<>();
-            ResultSet rs = conn.getMetaData().getTables(null, "public", "%", new String[]{"TABLE"});
+            var rs = conn.getMetaData().getTables(null, "public", "%", new String[]{"TABLE"});
             while (rs.next()) {
                 tables.add(rs.getString("TABLE_NAME"));
             }
@@ -115,7 +115,7 @@ class FlywayMigrationTest {
         try (Statement st = conn.createStatement();
              ResultSet rs = st.executeQuery("select code, end_date_label from " + table)) {
             while (rs.next()) {
-                String label = rs.getString("end_date_label");
+                var label = rs.getString("end_date_label");
                 labels.put(rs.getString("code"), label == null ? "" : label);
             }
         }

@@ -60,7 +60,7 @@ public class WatchingController {
      */
     @GetMapping("/series/{tmdbId}/seasons")
     public SeriesInfoDto seasons(@PathVariable int tmdbId) {
-        TmdbClient.SeriesInfo info = watchingService.seriesInfo(tmdbId);
+        var info = watchingService.seriesInfo(tmdbId);
         return new SeriesInfoDto(info.totalSeasons(), info.episodeCounts(), info.seriesEnded());
     }
 

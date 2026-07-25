@@ -94,7 +94,7 @@ public class IgdbClient {
 
     public List<IgdbGame> search(String query) {
         tokens.requireConfigured();
-        String body = apicalypse(query);
+        var body = apicalypse(query);
         try {
             return games(body);
         } catch (RestClientException e) {
@@ -152,7 +152,7 @@ public class IgdbClient {
             if (ids.isEmpty()) {
                 return List.of();
             }
-            String idList = ids.stream().map(String::valueOf).collect(Collectors.joining(","));
+            var idList = ids.stream().map(String::valueOf).collect(Collectors.joining(","));
             List<IgdbGame> games = games("where id = (" + idList + ") & " + MAIN_GAMES_ONLY
                     + platformFilter(platformSlugs) + "; " + GAME_FIELDS
                     + "limit " + POPULARITY_POOL + ";");
@@ -193,7 +193,7 @@ public class IgdbClient {
     /** Shared tail of the single-call feeds: fields, limit, and error wrapping. */
     private List<IgdbGame> feed(String filterAndSort) {
         tokens.requireConfigured();
-        String body = filterAndSort + GAME_FIELDS + "limit " + FEED_POOL + ";";
+        var body = filterAndSort + GAME_FIELDS + "limit " + FEED_POOL + ";";
         try {
             return games(body);
         } catch (RestClientException e) {
@@ -217,7 +217,7 @@ public class IgdbClient {
         if (!tokens.isConfigured()) {
             return null;
         }
-        String body = "where game_id = " + gameId + "; fields normally; limit 1;";
+        var body = "where game_id = " + gameId + "; fields normally; limit 1;";
         try {
             List<TimeToBeatResponse> rows = withRetry(
                     () -> post("/v4/game_time_to_beats", body, TimeToBeatResponse[].class));

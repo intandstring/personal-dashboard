@@ -69,8 +69,8 @@ public class IgdbTokenProvider {
     /** A valid token, fetching or refreshing only when the cached one is spent. */
     public String token() {
         requireConfigured();
-        CachedToken current = cached.get();
-        Instant now = clock.instant();
+        var current = cached.get();
+        var now = clock.instant();
         if (current != null && current.expiresAt().minus(REFRESH_MARGIN).isAfter(now)) {
             return current.value();
         }

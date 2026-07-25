@@ -33,7 +33,7 @@ class PaneServiceTest {
 
         service.create(new PaneRequest("Fitness"));
 
-        ArgumentCaptor<DashboardPane> saved = ArgumentCaptor.forClass(DashboardPane.class);
+        var saved = ArgumentCaptor.forClass(DashboardPane.class);
         verify(repository).save(saved.capture());
         assertThat(saved.getValue().getSortOrder()).isEqualTo(3);
         assertThat(saved.getValue().getName()).isEqualTo("Fitness");
@@ -46,17 +46,17 @@ class PaneServiceTest {
 
         service.create(new PaneRequest("First"));
 
-        ArgumentCaptor<DashboardPane> saved = ArgumentCaptor.forClass(DashboardPane.class);
+        var saved = ArgumentCaptor.forClass(DashboardPane.class);
         verify(repository).save(saved.capture());
         assertThat(saved.getValue().getSortOrder()).isEqualTo(0);
     }
 
     @Test
     void renameUpdatesName() {
-        DashboardPane pane = new DashboardPane("Old", 0);
+        var pane = new DashboardPane("Old", 0);
         when(repository.findById(1L)).thenReturn(Optional.of(pane));
 
-        PaneDto dto = service.rename(1L, new PaneRequest("New"));
+        var dto = service.rename(1L, new PaneRequest("New"));
 
         assertThat(dto.name()).isEqualTo("New");
         assertThat(pane.getName()).isEqualTo("New");
@@ -72,9 +72,9 @@ class PaneServiceTest {
 
     @Test
     void reorderAssignsSortOrderByPosition() {
-        DashboardPane a = new DashboardPane("A", 0);
-        DashboardPane b = new DashboardPane("B", 1);
-        DashboardPane c = new DashboardPane("C", 2);
+        var a = new DashboardPane("A", 0);
+        var b = new DashboardPane("B", 1);
+        var c = new DashboardPane("C", 2);
         stubIds(a, 1L);
         stubIds(b, 2L);
         stubIds(c, 3L);
@@ -90,8 +90,8 @@ class PaneServiceTest {
 
     @Test
     void reorderRejectsIncompletePaneSet() {
-        DashboardPane a = new DashboardPane("A", 0);
-        DashboardPane b = new DashboardPane("B", 1);
+        var a = new DashboardPane("A", 0);
+        var b = new DashboardPane("B", 1);
         stubIds(a, 1L);
         stubIds(b, 2L);
         when(repository.findAll()).thenReturn(List.of(a, b));
@@ -103,8 +103,8 @@ class PaneServiceTest {
 
     @Test
     void reorderRejectsDuplicateId() {
-        DashboardPane a = new DashboardPane("A", 0);
-        DashboardPane b = new DashboardPane("B", 1);
+        var a = new DashboardPane("A", 0);
+        var b = new DashboardPane("B", 1);
         stubIds(a, 1L);
         stubIds(b, 2L);
         when(repository.findAll()).thenReturn(List.of(a, b));

@@ -39,7 +39,7 @@ class PlannerServiceTest {
     void createsTimedEvent() {
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        PlannerEventDto dto = service.create(request(LocalTime.of(9, 0), LocalTime.of(10, 30)));
+        var dto = service.create(request(LocalTime.of(9, 0), LocalTime.of(10, 30)));
 
         assertThat(dto.title()).isEqualTo("Dentist");
         assertThat(dto.endTime()).isEqualTo(LocalTime.of(10, 30));
@@ -75,7 +75,7 @@ class PlannerServiceTest {
     void createsAllDayMultiDayEvent() {
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        PlannerEventDto dto = service.create(allDay(DATE.plusDays(2)));
+        var dto = service.create(allDay(DATE.plusDays(2)));
 
         assertThat(dto.endDate()).isEqualTo(DATE.plusDays(2));
         assertThat(dto.startTime()).isNull();

@@ -99,7 +99,7 @@ public class GameService {
         if (request.endedAt() == null) {
             return;
         }
-        GameStatus status = statusRepository.findById(request.status()).orElseThrow();
+        var status = statusRepository.findById(request.status()).orElseThrow();
         EndDateRule.requireAllowed(status.hasEndDate(), status.getLabel(), "A game");
     }
 
@@ -112,7 +112,7 @@ public class GameService {
         if (request.startedAt() == null) {
             return;
         }
-        GameStatus status = statusRepository.findById(request.status()).orElseThrow();
+        var status = statusRepository.findById(request.status()).orElseThrow();
         if (!status.tracksStarted()) {
             throw new BadRequestException(
                     "A game with status '%s' has no start date".formatted(status.getLabel()));
@@ -163,14 +163,14 @@ public class GameService {
      */
     @Transactional(readOnly = true)
     public List<GameSearchResultDto> search(String query) {
-        String trimmed = query == null ? "" : query.trim();
+        var trimmed = query == null ? "" : query.trim();
         if (trimmed.length() < 2) {
             throw new BadRequestException("Game search needs at least 2 characters");
         }
-        String key = trimmed.toLowerCase(Locale.ROOT);
+        var key = trimmed.toLowerCase(Locale.ROOT);
         return searchCache.get(key, () -> {
             // Fetched once for the whole page of results rather than per hit.
-            List<GamePlatform> known = platformRepository.findAllByOrderBySortOrderAsc();
+            var known = platformRepository.findAllByOrderBySortOrderAsc();
             return igdb.search(trimmed).stream()
                     .map(g -> toSearchResult(g, known, List.of()))
                     .toList();
@@ -224,10 +224,10 @@ public class GameService {
             throw new BadRequestException("Unknown game feed '%s'".formatted(feed));
         }
         List<String> codes = platforms == null ? List.of() : platforms.stream().sorted().toList();
-        List<String> slugs = platformSlugs(codes);
+        var slugs = platformSlugs(codes);
         // The selection is part of the question, so it has to be part of the key.
         // The page is not: one fetch holds every page, and the service slices.
-        String key = feed + "|" + String.join(",", codes);
+        var key = feed + "|" + String.join(",", codes);
         List<GameSearchResultDto> fresh = feedCache.get(key, () -> {
             List<IgdbClient.IgdbGame> games = switch (feed) {
                 case GameFeed.UPCOMING -> igdb.upcoming(slugs);
@@ -238,7 +238,7 @@ public class GameService {
             // console and PC, found while filtering to consoles, should offer
             // the console — otherwise Add would file it under PC, which is the
             // platform you just said you didn't want.
-            List<GamePlatform> known = platformRepository.findAllByOrderBySortOrderAsc();
+            var known = platformRepository.findAllByOrderBySortOrderAsc();
             return games.stream().map(g -> toSearchResult(g, known, codes)).toList();
         });
         return pageOf(fresh, page);
@@ -272,7 +272,7 @@ public class GameService {
         if (codes.isEmpty()) {
             return List.of();
         }
-        List<GamePlatform> known = platformRepository.findAllByOrderBySortOrderAsc();
+        var known = platformRepository.findAllByOrderBySortOrderAsc();
         for (String code : codes) {
             if (known.stream().noneMatch(p -> p.getCode().equals(code))) {
                 throw new BadRequestException("Unknown game platform '%s'".formatted(code));

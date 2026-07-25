@@ -75,7 +75,7 @@ public class TmdbClient {
      */
     public List<MediaSearchResultDto> trending(String mediaType, int page) {
         requireConfigured();
-        String segment = segmentFor(mediaType);
+        var segment = segmentFor(mediaType);
         MultiSearchResponse response;
         try {
             response = client.get()
@@ -100,8 +100,8 @@ public class TmdbClient {
      */
     public List<MediaSearchResultDto> topRated(String mediaType, int page) {
         requireConfigured();
-        String segment = WatchItem.MOVIE.equals(mediaType) ? "movie" : "tv";
-        String resolved = WatchItem.MOVIE.equals(mediaType) ? WatchItem.MOVIE : WatchItem.TV;
+        var segment = WatchItem.MOVIE.equals(mediaType) ? "movie" : "tv";
+        var resolved = WatchItem.MOVIE.equals(mediaType) ? WatchItem.MOVIE : WatchItem.TV;
         MultiSearchResponse response;
         try {
             response = client.get()
@@ -132,7 +132,7 @@ public class TmdbClient {
         }
         List<MediaSearchResultDto> results = new ArrayList<>();
         for (MultiSearchResponse.Result raw : response.results()) {
-            MediaSearchResultDto dto = toDto(raw, fallbackMediaType);
+            var dto = toDto(raw, fallbackMediaType);
             if (dto != null) {
                 results.add(dto);
             }
@@ -196,7 +196,7 @@ public class TmdbClient {
      */
     public List<WatchProviderDto> watchProviders(String mediaType, int tmdbId, String region) {
         requireConfigured();
-        String path = WatchItem.MOVIE.equals(mediaType) ? "movie" : "tv";
+        var path = WatchItem.MOVIE.equals(mediaType) ? "movie" : "tv";
         ProvidersResponse response;
         try {
             response = client.get()
@@ -211,7 +211,7 @@ public class TmdbClient {
         if (response == null || response.results() == null) {
             return List.of();
         }
-        ProvidersResponse.Region regional = response.results().get(region);
+        var regional = response.results().get(region);
         if (regional == null || regional.flatrate() == null) {
             return List.of();
         }
@@ -239,7 +239,7 @@ public class TmdbClient {
             return null;
         }
         boolean isMovie = WatchItem.MOVIE.equals(mediaType);
-        String title = isMovie ? raw.title() : raw.name();
+        var title = isMovie ? raw.title() : raw.name();
         if (title == null || title.isBlank()) {
             return null;
         }

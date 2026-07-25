@@ -25,8 +25,8 @@ public class PaneService {
 
     @Transactional
     public PaneDto create(PaneRequest request) {
-        Integer max = repository.maxSortOrder();
-        DashboardPane pane = new DashboardPane(request.name().trim(), max == null ? 0 : max + 1);
+        var max = repository.maxSortOrder();
+        var pane = new DashboardPane(request.name().trim(), max == null ? 0 : max + 1);
         return PaneDto.from(repository.save(pane));
     }
 
@@ -40,14 +40,14 @@ public class PaneService {
 
     @Transactional
     public List<PaneDto> reorder(List<Long> orderedIds) {
-        List<DashboardPane> panes = repository.findAll();
+        var panes = repository.findAll();
         // The client always sends the full set, so a mismatch means its view is
         // stale — reject it whole rather than leave the order half-applied.
         Set<Long> requested = new HashSet<>(orderedIds);
         if (requested.size() != orderedIds.size()) {
             throw new BadRequestException("A pane is listed more than once");
         }
-        Set<Long> existing = panes.stream().map(DashboardPane::getId).collect(Collectors.toSet());
+        var existing = panes.stream().map(DashboardPane::getId).collect(Collectors.toSet());
         if (!existing.equals(requested)) {
             throw new BadRequestException("Reorder must list every pane exactly once");
         }

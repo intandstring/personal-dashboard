@@ -60,7 +60,7 @@ public class GoalService {
     @Transactional
     public GoalDto update(Long id, GoalRequest request) {
         requireKnownStatus(request.status());
-        Goal goal = findGoal(id);
+        var goal = findGoal(id);
         goal.update(
                 request.title(), request.description(), request.targetValue(), request.currentValue(),
                 request.unit(), request.deadline(), request.status());
@@ -87,7 +87,7 @@ public class GoalService {
     /** Logs a measurement; the goal's current value becomes the logged value. */
     @Transactional
     public GoalProgressDto logProgress(Long goalId, GoalProgressRequest request) {
-        Goal goal = findGoal(goalId);
+        var goal = findGoal(goalId);
         if (subtaskRepository.countByGoalId(goalId) > 0) {
             throw new BadRequestException(
                     "Goal %d tracks progress through its subtasks; tick those off instead"
@@ -111,8 +111,8 @@ public class GoalService {
 
     @Transactional
     public GoalSubtaskDto addSubtask(Long goalId, GoalSubtaskRequest request) {
-        Goal goal = findGoal(goalId);
-        Integer highest = subtaskRepository.maxSortOrder(goalId);
+        var goal = findGoal(goalId);
+        var highest = subtaskRepository.maxSortOrder(goalId);
         GoalSubtask subtask = subtaskRepository.save(
                 new GoalSubtask(goal, request.title(), request.done(),
                         highest == null ? 0 : highest + 1));
@@ -122,7 +122,7 @@ public class GoalService {
 
     @Transactional
     public GoalSubtaskDto updateSubtask(Long goalId, Long subtaskId, GoalSubtaskRequest request) {
-        GoalSubtask subtask = findSubtask(goalId, subtaskId);
+        var subtask = findSubtask(goalId, subtaskId);
         subtask.update(request.title(), request.done());
         recalculate(subtask.getGoal());
         return GoalSubtaskDto.from(subtask);
@@ -130,8 +130,8 @@ public class GoalService {
 
     @Transactional
     public void deleteSubtask(Long goalId, Long subtaskId) {
-        GoalSubtask subtask = findSubtask(goalId, subtaskId);
-        Goal goal = subtask.getGoal();
+        var subtask = findSubtask(goalId, subtaskId);
+        var goal = subtask.getGoal();
         subtaskRepository.delete(subtask);
         subtaskRepository.flush();
         recalculate(goal);

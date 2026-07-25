@@ -16,7 +16,7 @@ class GoalRollupTest {
 
     @Test
     void progressIsTheShareOfSubtasksDoneScaledToTarget() {
-        Goal g = goal(24, 0);
+        var g = goal(24, 0);
 
         g.recalculateFrom(4, 3);
 
@@ -25,7 +25,7 @@ class GoalRollupTest {
 
     @Test
     void allSubtasksDoneReachesTheTarget() {
-        Goal g = goal(24, 0);
+        var g = goal(24, 0);
 
         g.recalculateFrom(5, 5);
 
@@ -34,7 +34,7 @@ class GoalRollupTest {
 
     @Test
     void unevenSplitsRoundToTwoDecimals() {
-        Goal g = goal(10, 0);
+        var g = goal(10, 0);
 
         g.recalculateFrom(3, 1);
 
@@ -44,7 +44,7 @@ class GoalRollupTest {
     /** Deleting the last subtask returns the goal to manual tracking untouched. */
     @Test
     void noSubtasksLeavesTheValueAlone() {
-        Goal g = goal(24, 7);
+        var g = goal(24, 7);
 
         g.recalculateFrom(0, 0);
 

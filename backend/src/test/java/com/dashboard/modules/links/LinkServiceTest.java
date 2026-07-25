@@ -56,7 +56,7 @@ class LinkServiceTest {
     @Test
     void javascriptUrlNeverStoredAsScript() {
         try {
-            LinkDto dto = service.create(request("javascript:alert(1)", List.of()));
+            var dto = service.create(request("javascript:alert(1)", List.of()));
             // If it wasn't rejected outright it must have been coerced to http(s).
             assertThat(dto.url()).matches("(?i)^https?://.*");
         } catch (BadRequestException rejected) {
@@ -74,7 +74,7 @@ class LinkServiceTest {
 
     @Test
     void newTagTakesFirstPaletteSlot() {
-        LinkDto dto = service.create(request("example.com", List.of("design")));
+        var dto = service.create(request("example.com", List.of("design")));
 
         assertThat(dto.tags()).singleElement()
                 .satisfies(t -> {
@@ -85,10 +85,10 @@ class LinkServiceTest {
 
     @Test
     void existingTagIsReusedCaseInsensitively() {
-        Tag existing = new Tag("Design", "green");
+        var existing = new Tag("Design", "green");
         when(tagRepository.findByNameIgnoreCase("design")).thenReturn(Optional.of(existing));
 
-        LinkDto dto = service.create(request("example.com", List.of("design")));
+        var dto = service.create(request("example.com", List.of("design")));
 
         assertThat(dto.tags()).singleElement()
                 .satisfies(t -> assertThat(t.color()).isEqualTo("green"));
