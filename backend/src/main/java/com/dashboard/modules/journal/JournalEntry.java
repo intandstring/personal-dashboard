@@ -7,6 +7,9 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 /**
  * A single dated note. The body is Markdown as typed — it is stored verbatim
@@ -14,6 +17,8 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "journal_entry")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class JournalEntry {
 
     @Id
@@ -30,9 +35,6 @@ public class JournalEntry {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
-    protected JournalEntry() {
-    }
-
     public JournalEntry(String body) {
         this.body = body;
         this.createdAt = Instant.now();
@@ -41,21 +43,5 @@ public class JournalEntry {
     public void update(String body) {
         this.body = body;
         this.updatedAt = Instant.now();
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getBody() {
-        return body;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
     }
 }

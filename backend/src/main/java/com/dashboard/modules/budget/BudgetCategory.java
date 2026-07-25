@@ -4,9 +4,14 @@ import com.dashboard.core.lookup.LookupEntry;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "budget_category")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class BudgetCategory extends LookupEntry {
 
     @Column(nullable = false, length = 64)
@@ -22,19 +27,4 @@ public class BudgetCategory extends LookupEntry {
      */
     @Column(length = 16)
     private String color;
-
-    protected BudgetCategory() {
-    }
-
-    public String getIcon() {
-        return icon;
-    }
-
-    public boolean isIncome() {
-        return income;
-    }
-
-    public String getColor() {
-        return color;
-    }
 }

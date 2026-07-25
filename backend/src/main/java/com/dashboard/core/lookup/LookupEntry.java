@@ -3,12 +3,17 @@ package com.dashboard.core.lookup;
 import jakarta.persistence.Column;
 import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 /**
  * Shared shape of every lookup table: a stable {@code code} primary key plus
  * display metadata. Modules subclass this and add {@code @Entity/@Table}.
  */
 @MappedSuperclass
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public abstract class LookupEntry {
 
     @Id
@@ -24,23 +29,4 @@ public abstract class LookupEntry {
     /** Pre-selected in forms; independent of display order. */
     @Column(name = "is_default", nullable = false)
     private boolean isDefault;
-
-    protected LookupEntry() {
-    }
-
-    public String getCode() {
-        return code;
-    }
-
-    public String getLabel() {
-        return label;
-    }
-
-    public int getSortOrder() {
-        return sortOrder;
-    }
-
-    public boolean isDefault() {
-        return isDefault;
-    }
 }

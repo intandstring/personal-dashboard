@@ -4,6 +4,7 @@ import com.dashboard.core.page.PageDto;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,13 +19,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/watching")
+@RequiredArgsConstructor
 public class WatchingController {
 
     private final WatchingService watchingService;
-
-    public WatchingController(WatchingService watchingService) {
-        this.watchingService = watchingService;
-    }
 
     @GetMapping
     public List<WatchItemDto> list(@RequestParam(required = false) String status) {

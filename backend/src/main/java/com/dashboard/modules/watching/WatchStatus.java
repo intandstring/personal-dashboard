@@ -4,9 +4,14 @@ import com.dashboard.core.lookup.LookupEntry;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "watch_status")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class WatchStatus extends LookupEntry {
 
     /** Only items in this status show episode progress in the widget. */
@@ -19,13 +24,6 @@ public class WatchStatus extends LookupEntry {
      */
     @Column(name = "end_date_label", length = 32)
     private String endDateLabel;
-
-    protected WatchStatus() {
-    }
-
-    public String getEndDateLabel() {
-        return endDateLabel;
-    }
 
     public boolean hasEndDate() {
         return endDateLabel != null;

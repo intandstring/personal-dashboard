@@ -8,26 +8,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class GoalService {
 
     private final GoalRepository goalRepository;
     private final GoalProgressRepository progressRepository;
     private final GoalStatusRepository statusRepository;
     private final GoalSubtaskRepository subtaskRepository;
-
-    public GoalService(GoalRepository goalRepository,
-                       GoalProgressRepository progressRepository,
-                       GoalStatusRepository statusRepository,
-                       GoalSubtaskRepository subtaskRepository) {
-        this.goalRepository = goalRepository;
-        this.progressRepository = progressRepository;
-        this.statusRepository = statusRepository;
-        this.subtaskRepository = subtaskRepository;
-    }
 
     @Transactional(readOnly = true)
     public List<GoalDto> list() {

@@ -7,10 +7,12 @@ import java.net.URISyntaxException;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class LinkService {
 
     /** New tags take the next slot, cycling the validated categorical palette. */
@@ -20,11 +22,6 @@ public class LinkService {
 
     private final LinkRepository repository;
     private final TagRepository tagRepository;
-
-    public LinkService(LinkRepository repository, TagRepository tagRepository) {
-        this.repository = repository;
-        this.tagRepository = tagRepository;
-    }
 
     @Transactional(readOnly = true)
     public List<LinkDto> list() {

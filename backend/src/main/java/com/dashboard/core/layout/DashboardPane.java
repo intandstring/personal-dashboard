@@ -7,10 +7,15 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 /** A dashboard page grouping widgets; user-created, renamable, deletable. */
 @Entity
 @Table(name = "dashboard_pane")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class DashboardPane {
 
     @Id
@@ -26,9 +31,6 @@ public class DashboardPane {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    protected DashboardPane() {
-    }
-
     public DashboardPane(String name, int sortOrder) {
         this.name = name;
         this.sortOrder = sortOrder;
@@ -41,21 +43,5 @@ public class DashboardPane {
 
     public void moveTo(int sortOrder) {
         this.sortOrder = sortOrder;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public int getSortOrder() {
-        return sortOrder;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 }

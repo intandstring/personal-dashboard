@@ -4,9 +4,14 @@ import com.dashboard.core.lookup.LookupEntry;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "game_status")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class GameStatus extends LookupEntry {
 
     /** Games in this status are what the Now Playing widget lists. */
@@ -24,14 +29,8 @@ public class GameStatus extends LookupEntry {
      * backlog: a game you haven't started has no "Started" date to record.
      */
     @Column(name = "tracks_started", nullable = false)
+    @Getter(AccessLevel.NONE) // reads as tracksStarted(), not isTracksStarted()
     private boolean tracksStarted = true;
-
-    protected GameStatus() {
-    }
-
-    public String getEndDateLabel() {
-        return endDateLabel;
-    }
 
     public boolean hasEndDate() {
         return endDateLabel != null;

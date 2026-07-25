@@ -7,9 +7,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "game")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Game {
 
     @Id
@@ -64,9 +69,6 @@ public class Game {
     @Column(name = "hours_to_beat")
     private Integer hoursToBeat;
 
-    protected Game() {
-    }
-
     public Game(String title, String platform, String status, Integer rating,
                 double hoursPlayed, LocalDate startedAt, LocalDate endedAt, String notes,
                 Integer igdbId, String igdbCoverId, LocalDate releasedAt,
@@ -103,65 +105,5 @@ public class Game {
         this.igdbRating = igdbRating;
         this.developer = developer;
         this.hoursToBeat = hoursToBeat;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getTitle() {
-        return title;
-    }
-
-    public String getPlatform() {
-        return platform;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public Integer getRating() {
-        return rating;
-    }
-
-    public double getHoursPlayed() {
-        return hoursPlayed;
-    }
-
-    public LocalDate getStartedAt() {
-        return startedAt;
-    }
-
-    public LocalDate getEndedAt() {
-        return endedAt;
-    }
-
-    public String getNotes() {
-        return notes;
-    }
-
-    public Integer getIgdbId() {
-        return igdbId;
-    }
-
-    public String getIgdbCoverId() {
-        return igdbCoverId;
-    }
-
-    public LocalDate getReleasedAt() {
-        return releasedAt;
-    }
-
-    public Double getIgdbRating() {
-        return igdbRating;
-    }
-
-    public String getDeveloper() {
-        return developer;
-    }
-
-    public Integer getHoursToBeat() {
-        return hoursToBeat;
     }
 }

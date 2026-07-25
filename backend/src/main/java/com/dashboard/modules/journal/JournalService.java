@@ -2,21 +2,19 @@ package com.dashboard.modules.journal;
 
 import com.dashboard.core.error.NotFoundException;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class JournalService {
 
     /** Ceiling on a page of entries, so the list can never grow unbounded. */
     static final int MAX_LIMIT = 200;
 
     private final JournalEntryRepository repository;
-
-    public JournalService(JournalEntryRepository repository) {
-        this.repository = repository;
-    }
 
     @Transactional(readOnly = true)
     public List<JournalEntryDto> list(int limit) {

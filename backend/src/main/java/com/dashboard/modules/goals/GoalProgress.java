@@ -10,9 +10,14 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "goal_progress")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class GoalProgress {
 
     @Id
@@ -32,33 +37,10 @@ public class GoalProgress {
     @Column(columnDefinition = "text")
     private String note;
 
-    protected GoalProgress() {
-    }
-
     public GoalProgress(Goal goal, double value, String note) {
         this.goal = goal;
         this.value = value;
         this.note = note;
         this.loggedAt = Instant.now();
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public Goal getGoal() {
-        return goal;
-    }
-
-    public double getValue() {
-        return value;
-    }
-
-    public Instant getLoggedAt() {
-        return loggedAt;
-    }
-
-    public String getNote() {
-        return note;
     }
 }

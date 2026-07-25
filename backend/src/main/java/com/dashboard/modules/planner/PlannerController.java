@@ -3,6 +3,7 @@ package com.dashboard.modules.planner;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -18,13 +19,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/planner")
+@RequiredArgsConstructor
 public class PlannerController {
 
     private final PlannerService plannerService;
-
-    public PlannerController(PlannerService plannerService) {
-        this.plannerService = plannerService;
-    }
 
     @GetMapping("/categories")
     public List<PlannerCategoryDto> categories() {

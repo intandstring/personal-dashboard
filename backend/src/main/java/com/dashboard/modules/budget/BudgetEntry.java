@@ -9,6 +9,9 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 /**
  * One income or expense line. Whether it adds or spends is owned by the
@@ -17,6 +20,8 @@ import java.time.LocalDate;
  */
 @Entity
 @Table(name = "budget_entry")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class BudgetEntry {
 
     @Id
@@ -38,9 +43,6 @@ public class BudgetEntry {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    protected BudgetEntry() {
-    }
-
     public BudgetEntry(String category, BigDecimal amount, LocalDate date, String note) {
         this.category = category;
         this.amount = amount;
@@ -54,29 +56,5 @@ public class BudgetEntry {
         this.amount = amount;
         this.date = date;
         this.note = note;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getCategory() {
-        return category;
-    }
-
-    public BigDecimal getAmount() {
-        return amount;
-    }
-
-    public LocalDate getDate() {
-        return date;
-    }
-
-    public String getNote() {
-        return note;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 }

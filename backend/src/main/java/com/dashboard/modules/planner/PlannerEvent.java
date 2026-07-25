@@ -9,6 +9,9 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 /**
  * One planner event. Times are optional: no start time means an all-day
@@ -18,6 +21,8 @@ import java.time.LocalTime;
  */
 @Entity
 @Table(name = "planner_event")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PlannerEvent {
 
     @Id
@@ -49,9 +54,6 @@ public class PlannerEvent {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    protected PlannerEvent() {
-    }
-
     public PlannerEvent(String title, String category, LocalDate date, LocalDate endDate,
                         LocalTime startTime, LocalTime endTime, String notes) {
         this.title = title;
@@ -73,41 +75,5 @@ public class PlannerEvent {
         this.startTime = startTime;
         this.endTime = endTime;
         this.notes = notes;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getTitle() {
-        return title;
-    }
-
-    public String getCategory() {
-        return category;
-    }
-
-    public LocalDate getDate() {
-        return date;
-    }
-
-    public LocalDate getEndDate() {
-        return endDate;
-    }
-
-    public LocalTime getStartTime() {
-        return startTime;
-    }
-
-    public LocalTime getEndTime() {
-        return endTime;
-    }
-
-    public String getNotes() {
-        return notes;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 }
