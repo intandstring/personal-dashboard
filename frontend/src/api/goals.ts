@@ -89,7 +89,10 @@ export function useGoalSubtasks(goalId: number | null) {
 
 /**
  * Ticking a subtask changes the parent goal's derived progress, so subtask
- * mutations invalidate the goal list as well as the checklist.
+ * mutations invalidate the goal list as well as the checklist. The goal key is
+ * a prefix of the per-goal progress key, so this also refreshes the trend
+ * chart — which the backend now writes a point to whenever the derived value
+ * moves.
  */
 function useInvalidateSubtasks() {
   const queryClient = useQueryClient();
