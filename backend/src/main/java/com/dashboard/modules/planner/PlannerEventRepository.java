@@ -23,4 +23,15 @@ public interface PlannerEventRepository extends JpaRepository<PlannerEvent, Long
             ORDER BY e.date ASC, e.startTime ASC NULLS FIRST, e.id ASC
             """)
     List<PlannerEvent> findInRange(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /**
+     * Every event, in the same agenda order — the Schedule widget lists the whole
+     * calendar rather than a window, and a personal planner stays small enough
+     * that paging it would cost more than it saves.
+     */
+    @Query("""
+            SELECT e FROM PlannerEvent e
+            ORDER BY e.date ASC, e.startTime ASC NULLS FIRST, e.id ASC
+            """)
+    List<PlannerEvent> findAllOrdered();
 }

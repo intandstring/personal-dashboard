@@ -29,11 +29,14 @@ public class PlannerController {
         return plannerService.listCategories();
     }
 
+    /** Both bounds or neither: omitting them lists the whole calendar. */
     @GetMapping("/events")
     public List<PlannerEventDto> list(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return plannerService.findInRange(from, to);
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return plannerService.find(from, to);
     }
 
     @PostMapping("/events")

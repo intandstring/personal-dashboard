@@ -22,11 +22,19 @@ public class PlannerService {
                 .toList();
     }
 
+    /**
+     * The calendar asks for a month; the Schedule widget asks for everything by
+     * omitting both bounds. Half a range is a caller bug, not an open end.
+     */
     @Transactional(readOnly = true)
-    public List<PlannerEventDto> findInRange(LocalDate from, LocalDate to) {
-        return repository.findInRange(from, to).stream()
-                .map(PlannerEventDto::from)
-                .toList();
+    public List<PlannerEventDto> find(LocalDate from, LocalDate to) {
+        if ((from == null) != (to == null)) {
+            throw new BadRequestException("'from' and 'to' must be given together");
+        }
+        var events = from == null
+                ? repository.findAllOrdered()
+                : repository.findInRange(from, to);
+        return events.stream().map(PlannerEventDto::from).toList();
     }
 
     @Transactional
