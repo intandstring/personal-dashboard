@@ -116,7 +116,7 @@ public class GoalService {
         GoalSubtask subtask = subtaskRepository.save(
                 new GoalSubtask(goal, request.title(), request.done(),
                         highest == null ? 0 : highest + 1));
-        recalculate(goal);
+        recalculateAndLog(goal);
         return GoalSubtaskDto.from(subtask);
     }
 
@@ -124,7 +124,7 @@ public class GoalService {
     public GoalSubtaskDto updateSubtask(Long goalId, Long subtaskId, GoalSubtaskRequest request) {
         var subtask = findSubtask(goalId, subtaskId);
         subtask.update(request.title(), request.done());
-        recalculate(subtask.getGoal());
+        recalculateAndLog(subtask.getGoal());
         return GoalSubtaskDto.from(subtask);
     }
 
@@ -134,7 +134,7 @@ public class GoalService {
         var goal = subtask.getGoal();
         subtaskRepository.delete(subtask);
         subtaskRepository.flush();
-        recalculate(goal);
+        recalculateAndLog(goal);
     }
 
     /**
@@ -145,6 +145,30 @@ public class GoalService {
     private void recalculate(Goal goal) {
         long total = subtaskRepository.countByGoalId(goal.getId());
         goal.recalculateFrom(total, subtaskRepository.countByGoalIdAndDoneTrue(goal.getId()));
+    }
+
+    /**
+     * Recalculates, and records a progress point whenever the derived value
+     * actually moves. Without this a checklist-tracked goal could never build a
+     * history at all — {@link #logProgress} turns manual entries away precisely
+     * because subtasks own the number, so ticking them off has to be what
+     * feeds the trend.
+     *
+     * <p>Any move counts, not just a tick: adding or removing a subtask
+     * rescales the fraction, and un-ticking one genuinely walks the goal
+     * backwards. The chart tells the truth rather than only ever climbing.
+     * A no-op edit (renaming a subtask) leaves the value alone and logs
+     * nothing, so the history stays free of flat duplicates.
+     */
+    private void recalculateAndLog(Goal goal) {
+        double before = goal.getCurrentValue();
+        long total = subtaskRepository.countByGoalId(goal.getId());
+        long done = subtaskRepository.countByGoalIdAndDoneTrue(goal.getId());
+        goal.recalculateFrom(total, done);
+        if (Double.compare(before, goal.getCurrentValue()) != 0) {
+            progressRepository.save(new GoalProgress(goal, goal.getCurrentValue(),
+                    "%d of %d subtasks done".formatted(done, total)));
+        }
     }
 
     private GoalDto recalculateAndDescribe(Goal goal) {
