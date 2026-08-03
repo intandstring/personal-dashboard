@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { useAllPlannerEvents, usePlannerCategories } from "@/api/planner";
 import type { PlannerEvent } from "@/api/types/planner";
@@ -36,9 +36,9 @@ function fromIso(iso: string): Date {
 }
 
 /**
- * A day header that stays readable at a glance: the three days either side of
- * today get names, everything else gets a date, and the year appears only when
- * it isn't the current one.
+ * A day header that stays readable at a glance: the next two days get names,
+ * everything else gets a date, and the year appears only when it isn't the
+ * current one.
  */
 function dayLabel(iso: string, todayIso: string): string {
   if (iso === todayIso) return "Today";
@@ -46,7 +46,6 @@ function dayLabel(iso: string, todayIso: string): string {
   const today = fromIso(todayIso);
   const days = Math.round((date.getTime() - today.getTime()) / 86_400_000);
   if (days === 1) return "Tomorrow";
-  if (days === -1) return "Yesterday";
   return date.toLocaleDateString(undefined, {
     weekday: "short",
     month: "short",
@@ -80,40 +79,30 @@ export function ScheduleWidget() {
       return next;
     });
 
+  // Today onwards only. A multi-day event that began earlier but is still
+  // running counts as current, so the test is its last day, not its first.
   // An event has exactly one category, so selecting several widens the view
   // (union) rather than narrowing it the way the links tag filter does.
   const visible = (events ?? []).filter(
-    (e) => activeCategories.size === 0 || activeCategories.has(e.category),
+    (e) =>
+      (e.endDate ?? e.date) >= today &&
+      (activeCategories.size === 0 || activeCategories.has(e.category)),
   );
 
   // The server already returns agenda order (day, all-day first, then by time),
-  // so grouping is a single pass and the day keys come out sorted.
+  // so grouping is a single pass and the day keys come out sorted. An event
+  // already under way is filed under today rather than its start date, which
+  // has scrolled off the top of the list.
   const days = useMemo(() => {
     const byDate = new Map<string, PlannerEvent[]>();
     for (const event of visible) {
-      const bucket = byDate.get(event.date);
+      const key = event.date < today ? today : event.date;
+      const bucket = byDate.get(key);
       if (bucket) bucket.push(event);
-      else byDate.set(event.date, [event]);
+      else byDate.set(key, [event]);
     }
     return [...byDate.entries()];
-  }, [visible]);
-
-  // The list runs the full history, so it opens at today rather than at the
-  // oldest event. Only on the first load — re-running it would yank the view
-  // back while the user is scrolling through past weeks.
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const anchored = useRef(false);
-  useEffect(() => {
-    if (anchored.current || days.length === 0) return;
-    anchored.current = true;
-    const container = scrollRef.current;
-    if (!container) return;
-    const anchor = container.querySelector("[data-anchor='true']");
-    // Nothing upcoming at all: the newest events are the ones worth seeing, so
-    // fall through to the bottom rather than sitting on the oldest.
-    if (anchor) anchor.scrollIntoView({ block: "start" });
-    else container.scrollTop = container.scrollHeight;
-  }, [days]);
+  }, [visible, today]);
 
   const row = (event: PlannerEvent, dimmed: boolean) => {
     const category = catByCode.get(event.category);
@@ -219,15 +208,9 @@ export function ScheduleWidget() {
         </Button>
       </div>
 
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
+      <div className="min-h-0 flex-1 overflow-auto">
         {days.map(([date, dayEvents]) => (
-          <div
-            key={date}
-            // The first day from today onwards is where the list opens; on a
-            // calendar with nothing upcoming that is simply the last group.
-            data-anchor={date >= today || undefined}
-            className={date < today ? "opacity-60" : undefined}
-          >
+          <div key={date}>
             <div className="sticky top-0 z-10 bg-card px-1.5 py-1 text-xs font-medium text-muted-foreground">
               {dayLabel(date, today)}
             </div>
@@ -237,8 +220,8 @@ export function ScheduleWidget() {
         {days.length === 0 && (
           <p className="py-6 text-center text-sm text-muted-foreground">
             {activeCategories.size > 0
-              ? "Nothing in these categories."
-              : "Nothing on the calendar."}
+              ? "Nothing coming up in these categories."
+              : "Nothing coming up."}
           </p>
         )}
       </div>
