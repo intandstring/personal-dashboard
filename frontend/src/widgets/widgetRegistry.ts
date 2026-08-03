@@ -33,7 +33,7 @@ import { NowPlayingWidget } from "./NowPlayingWidget";
 import { NowWatchingWidget } from "./NowWatchingWidget";
 import { PlannerWidget } from "./PlannerWidget";
 import { PlayingNextWidget } from "./PlayingNextWidget";
-import { TodayWidget } from "./TodayWidget";
+import { ScheduleWidget } from "./ScheduleWidget";
 import { WatchlistWidget } from "./WatchlistWidget";
 import { WeatherWidget } from "./WeatherWidget";
 
@@ -110,10 +110,11 @@ export const widgetRegistry: Record<string, WidgetDefinition> = {
     defaultSize: { w: 6, h: 5 },
     icon: CalendarDays,
   },
-  today: {
-    component: TodayWidget,
-    title: "Today",
-    defaultSize: { w: 3, h: 4 },
+  // Renamed from "today" — V20 carries existing placements to the new key.
+  schedule: {
+    component: ScheduleWidget,
+    title: "Schedule",
+    defaultSize: { w: 4, h: 5 },
     icon: CalendarClock,
   },
   weather: {

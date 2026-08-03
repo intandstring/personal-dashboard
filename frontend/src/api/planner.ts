@@ -21,6 +21,17 @@ export function usePlannerEvents(from: string | null, to: string | null) {
   });
 }
 
+/**
+ * Every event on the calendar, agenda-ordered by the server. Shares EVENTS_KEY
+ * with the ranged query so a create/update/delete invalidates both.
+ */
+export function useAllPlannerEvents() {
+  return useQuery({
+    queryKey: [...EVENTS_KEY, "all"],
+    queryFn: () => api<PlannerEvent[]>("/api/planner/events"),
+  });
+}
+
 function useInvalidateEvents() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: EVENTS_KEY });

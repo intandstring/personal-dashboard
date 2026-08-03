@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.dashboard.core.error.BadRequestException;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -33,6 +34,23 @@ class PlannerServiceTest {
 
     private PlannerEventRequest allDay(LocalDate endDate) {
         return new PlannerEventRequest("Trip", "HEALTH", DATE, endDate, null, null, null);
+    }
+
+    @Test
+    void findWithoutBoundsReadsTheWholeCalendar() {
+        when(repository.findAllOrdered()).thenReturn(List.of());
+
+        service.find(null, null);
+
+        verify(repository).findAllOrdered();
+        verify(repository, never()).findInRange(any(), any());
+    }
+
+    @Test
+    void findRejectsHalfARange() {
+        assertThatThrownBy(() -> service.find(DATE, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("must be given together");
     }
 
     @Test

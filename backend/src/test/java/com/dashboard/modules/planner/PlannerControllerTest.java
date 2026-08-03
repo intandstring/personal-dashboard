@@ -37,13 +37,34 @@ class PlannerControllerTest {
 
     @Test
     void listReturnsEventsInRange() throws Exception {
-        when(plannerService.findInRange(LocalDate.of(2026, 7, 1), LocalDate.of(2026, 7, 31)))
+        when(plannerService.find(LocalDate.of(2026, 7, 1), LocalDate.of(2026, 7, 31)))
                 .thenReturn(List.of(sample));
 
         mockMvc.perform(get("/api/planner/events?from=2026-07-01&to=2026-07-31"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].title").value("Dentist"))
                 .andExpect(jsonPath("$[0].startTime").value("09:00:00"));
+    }
+
+    /** No bounds is the Schedule widget's whole-calendar read, not a 400. */
+    @Test
+    void listWithoutBoundsReturnsEverything() throws Exception {
+        when(plannerService.find(null, null)).thenReturn(List.of(sample));
+
+        mockMvc.perform(get("/api/planner/events"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Dentist"));
+    }
+
+    @Test
+    void listRejectsHalfARange() throws Exception {
+        when(plannerService.find(LocalDate.of(2026, 7, 1), null))
+                .thenThrow(new BadRequestException("'from' and 'to' must be given together"));
+
+        mockMvc.perform(get("/api/planner/events?from=2026-07-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("'from' and 'to' must be given together"));
     }
 
     @Test
